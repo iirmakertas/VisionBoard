@@ -1,65 +1,73 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Hourglass, Loader2, RefreshCcw, AlertTriangle, LogOut } from 'lucide-react'
+import { Hourglass, Loader2 } from 'lucide-react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ToastProvider, useToast } from './context/ToastContext'
 import { isSupabaseConfigured } from './lib/supabase'
-import { createTemplate } from './lib/board'
-import { createBoard, deleteBoard, fetchMyBoard } from './lib/boardService'
+import { createTemplate, uid } from './lib/board'
+import { deleteBoard, fetchMyBoard } from './lib/boardService'
 import Landing from './components/Landing'
-import ModeSelect from './components/BoardEditor/ModeSelect'
 import BoardEditor from './components/BoardEditor/BoardEditor'
 import LockedVault from './components/LockedVault'
+
+function buildDraftBoard() {
+  const tpl = createTemplate('free')
+  return {
+    id: uid(),
+    title: '2027 Vision Board',
+    background_style: tpl.background,
+    canvas_json: { version: 1, items: tpl.items },
+    is_locked: false,
+    unlock_date: null,
+    locked_card_url: null,
+    is_open: true,
+    wish_count: 0,
+    wishes: [],
+    persisted: false,
+    isNewDraft: true,
+  }
+}
 
 function AppRouter() {
   const { user, loading: authLoading, signOut } = useAuth()
   const toast = useToast()
 
-  const [board, setBoard] = useState(undefined) // undefined: yükleniyor, null: pano yok, object: pano var
-  const [boardError, setBoardError] = useState('')
+  const [board, setBoard] = useState(null)
+  const [loadedForUserId, setLoadedForUserId] = useState(null)
   const [cachedCard, setCachedCard] = useState(null)
 
+  const userId = user?.id ?? null
+
   const loadBoard = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setBoard(null)
-      setBoardError('')
+      setLoadedForUserId(null)
       return
     }
-    setBoard(undefined)
-    setBoardError('')
+
     try {
-      const data = await fetchMyBoard()
-      setBoard(data)
+      const data = await fetchMyBoard(userId)
+      setBoard(data || buildDraftBoard())
     } catch (e) {
-      setBoardError(e.message || 'Pano bilgisi alınamadı.')
+      // Sorgu hata verse bile kullanıcıyı anasayfaya atma; doğrudan BoardEditor aç
+      console.warn('Boards sorgusu başarısız oldu, yeni taslak açılıyor:', e)
+      setBoard(buildDraftBoard())
+    } finally {
+      setLoadedForUserId(userId)
     }
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
-    if (!authLoading) loadBoard()
+    if (!authLoading) {
+      loadBoard()
+    }
   }, [authLoading, loadBoard])
 
-  const handleSelectMode = async (templateId) => {
+  const handleReset = async (targetBoardId, isPersisted) => {
     try {
-      const { background, items } = createTemplate(templateId)
-      const created = await createBoard({ userId: user.id, background, items })
-      setBoard({
-        ...created,
-        is_open: true,
-        wish_count: 0,
-        wishes: [],
-        canvas_json: { version: 1, items },
-      })
-      toast.success('Panon hazır! Tasarlamaya başlayabilirsin ✨')
-    } catch (e) {
-      toast.error(e.message)
-    }
-  }
-
-  const handleReset = async () => {
-    if (!board?.id) return
-    try {
-      await deleteBoard(board.id)
-      setBoard(null)
+      if (isPersisted && targetBoardId) {
+        await deleteBoard(targetBoardId)
+      }
+      setBoard(buildDraftBoard())
       toast.info('Pano sıfırlandı. Yeni bir başlangıç seçebilirsin.')
     } catch (e) {
       toast.error(e.message)
@@ -71,7 +79,9 @@ function AppRouter() {
     await loadBoard()
   }
 
-  if (authLoading || (user && board === undefined && !boardError)) {
+  const isBoardChecking = Boolean(userId && loadedForUserId !== userId)
+
+  if (authLoading || isBoardChecking) {
     return (
       <div className="paper-bg flex min-h-full flex-col items-center justify-center gap-3 p-6 text-ink-700">
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-terra-500 text-white shadow-softer">
@@ -99,46 +109,20 @@ function AppRouter() {
     )
   }
 
-  if (boardError) {
-    return (
-      <div className="paper-bg flex min-h-full items-center justify-center p-6">
-        <div className="card max-w-md p-6 text-center">
-          <AlertTriangle className="mx-auto h-10 w-10 text-terra-500" />
-          <h2 className="mt-3 font-serif text-xl font-semibold">Bir sorun oluştu</h2>
-          <p className="mt-2 text-sm text-ink-500">{boardError}</p>
-          <p className="mt-2 text-xs text-ink-300">
-            Supabase SQL Editor üzerinden <code>supabase/schema.sql</code> dosyasını çalıştırdığından emin ol.
-          </p>
-          <div className="mt-5 flex justify-center gap-3">
-            <button className="btn-primary" onClick={loadBoard}>
-              <RefreshCcw className="h-4 w-4" /> Tekrar Dene
-            </button>
-            <button className="btn-ghost" onClick={signOut}>
-              <LogOut className="h-4 w-4" /> Çıkış
-            </button>
-          </div>
-        </div>
-      </div>
-    )
+  const activeBoard = board || buildDraftBoard()
+
+  // Kilitli ve açılış tarihi (31 Aralık 2027) henüz gelmemişse -> LockedVault
+  if (activeBoard.is_locked && !activeBoard.is_open) {
+    return <LockedVault board={activeBoard} cachedCard={cachedCard} onSignOut={signOut} onOpened={loadBoard} />
   }
 
-  // Kilitli ve açılış tarihi (31 Aralık 2027) henüz gelmemişse doğrudan Kilitli Kasa ekranı
-  if (board?.is_locked && !board?.is_open) {
-    return <LockedVault board={board} cachedCard={cachedCard} onSignOut={signOut} onOpened={loadBoard} />
-  }
-
-  // Henüz pano oluşturulmamışsa mod seçimi
-  if (!board) {
-    return <ModeSelect onSelect={handleSelectMode} onSignOut={signOut} />
-  }
-
-  // Taslak pano veya 31 Aralık 2027 sonrası açılmış kapsül (readOnly)
+  // Panosu yoksa, kilitli değilse veya açılış tarihi geçmişse -> doğrudan BoardEditor
   return (
     <BoardEditor
-      key={board.id}
-      board={board}
+      key={activeBoard.id}
+      board={activeBoard}
       user={user}
-      readOnly={Boolean(board.is_locked && board.is_open)}
+      readOnly={Boolean(activeBoard.is_locked && activeBoard.is_open)}
       onLocked={handleLocked}
       onReset={handleReset}
       onSignOut={signOut}

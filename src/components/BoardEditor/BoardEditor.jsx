@@ -1,27 +1,49 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ImagePlus, Type, Sticker, Palette, ListChecks, Lock, Trash2, ArrowUpToLine, ArrowDownToLine,
-  RotateCcw, RotateCw, Copy, Replace, PencilLine, Cloud, CloudOff, Loader2, Hourglass, MoreVertical,
-  LogOut, RefreshCcw, Download, X, PartyPopper,
+  ImagePlus, Type, Sticker, Palette, LayoutGrid, Grid3x3, PenTool, ListChecks, Lock, Trash2,
+  ArrowUpToLine, ArrowDownToLine, RotateCcw, RotateCw, Copy, Replace, PencilLine, Cloud, CloudOff,
+  Loader2, Hourglass, MoreVertical, LogOut, RefreshCcw, Download, X, PartyPopper,
 } from 'lucide-react'
 import CanvasStage from './CanvasStage'
 import PhotoPanel from './PhotoPanel'
 import TextPanel from './TextPanel'
-import { StickerPanel, BackgroundPanel } from './Panels'
+import { StickerPanel, BackgroundPanel, TemplatePanel } from './Panels'
 import WishDrawer from '../WishDrawer'
 import LockModal from '../LockModal'
 import StoryCardGenerator, { generateStoryCard } from '../StoryCardGenerator'
 import { useToast } from '../../context/ToastContext'
 import { FONTS } from '../../lib/constants'
-import { newImageItem, newStickerItem, newTextItem, fillSlot, uid } from '../../lib/board'
+import { newImageItem, newStickerItem, newTextItem, fillSlot, createTemplate, uid } from '../../lib/board'
 import { saveBoard, lockBoard, addWish, removeWish, toggleWish } from '../../lib/boardService'
 import { uploadStoryCard } from '../../lib/imageUpload'
 
 const TOOLS = [
+  { id: 'template', label: 'Şablon', icon: LayoutGrid },
   { id: 'photo', label: 'Fotoğraf', icon: ImagePlus },
   { id: 'text', label: 'Yazı', icon: Type },
   { id: 'sticker', label: 'Sticker', icon: Sticker },
   { id: 'background', label: 'Arka Plan', icon: Palette },
+]
+
+const STARTER_TEMPLATES = [
+  {
+    id: 'polaroid6',
+    title: '6’lı Polaroid',
+    desc: 'Mantar pano üzerinde bantlı polaroidler.',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'collage9',
+    title: '9’lu Estetik Kolaj',
+    desc: 'Krem kağıt üzerinde düzenli 3×3 kolaj.',
+    icon: Grid3x3,
+  },
+  {
+    id: 'free',
+    title: 'Serbest Tuval',
+    desc: 'Boş pano üzerinde özgür yerleşim.',
+    icon: PenTool,
+  },
 ]
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
@@ -48,6 +70,10 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
   const stageApi = useRef(null)
   const fontsReady = useFontsReady()
 
+  const [boardId, setBoardId] = useState(board.id)
+  const boardIdRef = useRef(board.id)
+  const persistedRef = useRef(Boolean(board.persisted))
+
   const [items, setItems] = useState(() => board.canvas_json?.items || [])
   const [background, setBackground] = useState(board.background_style || 'paper')
   const [wishes, setWishes] = useState(board.wishes || [])
@@ -57,8 +83,9 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
   const [photoFrame, setPhotoFrame] = useState('polaroid')
   const [wishOpen, setWishOpen] = useState(() => readOnly || window.innerWidth >= 1280)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [starterOpen, setStarterOpen] = useState(() => Boolean(board.isNewDraft && !readOnly))
 
-  const [saveState, setSaveState] = useState('saved') // saved | dirty | saving | error
+  const [saveState, setSaveState] = useState(board.persisted ? 'saved' : 'dirty') // saved | dirty | saving | error
   const [lockOpen, setLockOpen] = useState(false)
   const [locking, setLocking] = useState(false)
   const [lockStep, setLockStep] = useState('')
@@ -72,29 +99,45 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
   const latest = useRef({ items, background })
   latest.current = { items, background }
 
-  const persist = useCallback(async () => {
-    clearTimeout(saveTimer.current)
-    setSaveState('saving')
-    try {
-      await saveBoard(board.id, latest.current)
-      setSaveState('saved')
-      return true
-    } catch (e) {
-      setSaveState('error')
-      toast.error(e.message)
-      return false
-    }
-  }, [board.id, toast])
+  const persist = useCallback(
+    async ({ silent = false } = {}) => {
+      clearTimeout(saveTimer.current)
+      setSaveState('saving')
+      try {
+        const realId = await saveBoard(boardIdRef.current, {
+          userId: user.id,
+          ...latest.current,
+          persisted: persistedRef.current,
+        })
+        if (realId && realId !== boardIdRef.current) {
+          boardIdRef.current = realId
+          setBoardId(realId)
+        }
+        persistedRef.current = true
+        setSaveState('saved')
+        return realId || boardIdRef.current
+      } catch (e) {
+        setSaveState('error')
+        if (!silent) toast.error(e.message)
+        return null
+      }
+    },
+    [user.id, toast],
+  )
 
   useEffect(() => {
     if (readOnly) return
     if (firstRender.current) {
       firstRender.current = false
+      // Yeni oluşturulmuş taslaksa ilk kaydı arka planda sessizce başlat
+      if (!persistedRef.current) {
+        saveTimer.current = setTimeout(() => persist({ silent: true }), 800)
+      }
       return
     }
     setSaveState('dirty')
     clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(persist, 1200)
+    saveTimer.current = setTimeout(() => persist(), 1200)
     return () => clearTimeout(saveTimer.current)
   }, [items, background, persist, readOnly])
 
@@ -109,6 +152,20 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
     window.addEventListener('beforeunload', h)
     return () => window.removeEventListener('beforeunload', h)
   }, [saveState])
+
+  /* ---------------- şablon uygulama ---------------- */
+  const applyTemplate = (templateId, { askConfirm = true } = {}) => {
+    const hasUserContent = items.some((i) => i.type === 'image')
+    if (askConfirm && hasUserContent) {
+      if (!window.confirm('Şablon değiştirmek mevcut tuval yerleşimini sıfırlar. Devam edilsin mi?')) return
+    }
+    const tpl = createTemplate(templateId)
+    setSelectedId(null)
+    setBackground(tpl.background)
+    setItems(tpl.items)
+    setStarterOpen(false)
+    if (window.innerWidth < 1024) setTool(null)
+  }
 
   /* ---------------- öğe işlemleri ---------------- */
   const updateItem = useCallback((id, patch) => {
@@ -188,7 +245,13 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
   /* ---------------- dilekler ---------------- */
   const handleAddWish = async (content) => {
     try {
-      const w = await addWish({ boardId: board.id, userId: user.id, content })
+      let targetBoardId = boardIdRef.current
+      if (!persistedRef.current) {
+        const savedId = await persist()
+        if (!savedId) return false
+        targetBoardId = savedId
+      }
+      const w = await addWish({ boardId: targetBoardId, userId: user.id, content })
       setWishes((l) => [...l, w])
       return true
     } catch (e) {
@@ -236,13 +299,20 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
       setLockStep('Kart yükleniyor…')
       let cardUrl = null
       try {
-        cardUrl = await uploadStoryCard(blob, { userId: user.id, boardId: board.id })
+        cardUrl = await uploadStoryCard(blob, { userId: user.id, boardId: boardIdRef.current })
       } catch (e) {
         console.warn('Kart yüklenemedi, yine de kilitleniyor', e)
       }
 
       setLockStep('Kapsül mühürleniyor…')
-      await lockBoard(board.id, { background, items, lockedCardUrl: cardUrl })
+      await lockBoard(boardIdRef.current, {
+        userId: user.id,
+        background,
+        items,
+        lockedCardUrl: cardUrl,
+        persisted: persistedRef.current,
+      })
+      persistedRef.current = true
 
       setSaveState('saved')
       setLockOpen(false)
@@ -273,7 +343,7 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
     setMenuOpen(false)
     if (!window.confirm('Panon ve tüm dileklerin silinecek. Baştan başlamak istediğine emin misin?')) return
     clearTimeout(saveTimer.current)
-    await onReset()
+    await onReset(boardIdRef.current, persistedRef.current)
   }
 
   const toggleTool = (id) => {
@@ -293,10 +363,11 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
         </button>
       </div>
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+        {tool === 'template' && <TemplatePanel onApply={(id) => applyTemplate(id)} />}
         {tool === 'photo' && (
           <PhotoPanel
             userId={user.id}
-            boardId={board.id}
+            boardId={boardId}
             onPick={handlePick}
             target={photoTarget}
             frame={photoFrame}
@@ -330,7 +401,7 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
                 {saveState === 'saved' && (<><Cloud className="h-3 w-3" /> Taslak kaydedildi</>)}
                 {saveState === 'dirty' && (<><Cloud className="h-3 w-3" /> Değişiklikler…</>)}
                 {saveState === 'error' && (
-                  <button className="flex items-center gap-1 text-red-600" onClick={persist}>
+                  <button className="flex items-center gap-1 text-red-600" onClick={() => persist()}>
                     <CloudOff className="h-3 w-3" /> Kaydedilemedi · tekrar dene
                   </button>
                 )}
@@ -477,22 +548,57 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
 
       {/* Mobil alt araç çubuğu */}
       {!readOnly && (
-        <nav className="order-3 grid shrink-0 grid-cols-4 border-t border-cream-200 bg-cream-50 pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="order-3 grid shrink-0 grid-cols-5 border-t border-cream-200 bg-cream-50 pb-[env(safe-area-inset-bottom)] lg:hidden">
           {TOOLS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => toggleTool(id)}
-              className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition ${
+              className={`flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition ${
                 tool === id ? 'text-terra-600' : 'text-ink-500'
               }`}
             >
-              <span className={`flex h-8 w-12 items-center justify-center rounded-full transition ${tool === id ? 'bg-terra-500/15' : ''}`}>
+              <span className={`flex h-8 w-11 items-center justify-center rounded-full transition ${tool === id ? 'bg-terra-500/15' : ''}`}>
                 <Icon className="h-5 w-5" />
               </span>
               {label}
             </button>
           ))}
         </nav>
+      )}
+
+      {/* İlk kez açılan pano için hızlı başlangıç modu seçimi */}
+      {starterOpen && !readOnly && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-ink-900/45 backdrop-blur-sm sm:items-center sm:p-6"
+          onMouseDown={(e) => e.target === e.currentTarget && setStarterOpen(false)}
+        >
+          <div className="animate-sheet-in sm:animate-fade-up w-full max-w-xl rounded-t-3xl bg-cream-50 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-soft sm:rounded-3xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <h2 className="font-serif text-2xl font-semibold">Panonu nasıl başlatmak istersin?</h2>
+                <p className="mt-1 text-sm text-ink-500">Bir şablon seç veya doğrudan serbest tuvalle devam et.</p>
+              </div>
+              <button className="icon-btn -mr-2 -mt-2" onClick={() => setStarterOpen(false)} aria-label="Kapat">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              {STARTER_TEMPLATES.map(({ id, title, desc, icon: Icon }) => (
+                <button
+                  key={id}
+                  onClick={() => applyTemplate(id, { askConfirm: false })}
+                  className="flex flex-col items-start rounded-2xl border border-cream-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-terra-400 hover:shadow-softer"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cream-100 text-terra-500">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="mt-3 font-serif text-base font-semibold">{title}</span>
+                  <span className="mt-1 text-xs text-ink-500">{desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
 
       <LockModal

@@ -1,5 +1,5 @@
 import { STICKERS, BACKGROUNDS } from '../../lib/constants'
-import { Check } from 'lucide-react'
+import { Check, LayoutGrid, Grid3x3, PenTool } from 'lucide-react'
 
 export function StickerPanel({ onAdd }) {
   return (
@@ -49,6 +49,50 @@ export function BackgroundPanel({ value, onChange }) {
             )}
           </span>
           <span className="mt-1 block text-xs text-ink-700">{b.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const TEMPLATE_OPTIONS = [
+  {
+    id: 'polaroid6',
+    title: '6’lı Polaroid Dizilimi',
+    desc: 'Mantar pano üzerinde bantlı 6 polaroid çerçeve.',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'collage9',
+    title: '9’lu Estetik Kolaj',
+    desc: 'Krem kağıt üzerinde düzenli 3×3 çerçeve yerleşimi.',
+    icon: Grid3x3,
+  },
+  {
+    id: 'free',
+    title: 'Serbest Tuval',
+    desc: 'Boş pano üzerinde tamamen özgür tasarım.',
+    icon: PenTool,
+  },
+]
+
+export function TemplatePanel({ onApply }) {
+  return (
+    <div className="space-y-2.5">
+      <p className="text-xs text-ink-500">Bir şablon seçerek tuval yerleşimini değiştirebilirsin.</p>
+      {TEMPLATE_OPTIONS.map(({ id, title, desc, icon: Icon }) => (
+        <button
+          key={id}
+          onClick={() => onApply(id)}
+          className="flex w-full items-start gap-3 rounded-2xl border border-cream-200 bg-white p-3.5 text-left transition hover:border-terra-400 hover:shadow-softer"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cream-100 text-terra-500">
+            <Icon className="h-4 w-4" />
+          </span>
+          <span className="min-w-0">
+            <span className="block font-serif text-sm font-semibold text-ink-900">{title}</span>
+            <span className="mt-0.5 block text-xs text-ink-500">{desc}</span>
+          </span>
         </button>
       ))}
     </div>

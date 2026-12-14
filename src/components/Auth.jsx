@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { X, Mail, Lock, Loader2, Eye, EyeOff } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { translateAuthError } from '../lib/authErrors'
 import { useToast } from '../context/ToastContext'
 
 function GoogleIcon() {
@@ -13,14 +14,6 @@ function GoogleIcon() {
     </svg>
   )
 }
-
-const ERRORS = {
-  'Invalid login credentials': 'E-posta veya şifre hatalı.',
-  'User already registered': 'Bu e-posta ile zaten bir hesap var. Giriş yapmayı dene.',
-  'Email not confirmed': 'E-postanı henüz doğrulamadın. Gelen kutunu kontrol et.',
-  'Password should be at least 6 characters.': 'Şifre en az 6 karakter olmalı.',
-}
-const tr = (msg) => ERRORS[msg] || msg
 
 export default function Auth({ onClose, initialMode = 'signin' }) {
   const toast = useToast()
@@ -35,12 +28,16 @@ export default function Auth({ onClose, initialMode = 'signin' }) {
     if (!supabase) return setError('Supabase bağlantısı yapılandırılmamış (.env dosyasını kontrol edin).')
     setError('')
     setLoading('google')
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin },
-    })
-    if (error) {
-      setError(tr(error.message))
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin },
+      })
+      if (oauthError) throw oauthError
+    } catch (err) {
+      const msg = translateAuthError(err)
+      setError(msg)
+      toast.error(`Giriş yapılırken bir sorun oluştu: ${msg}`)
       setLoading(null)
     }
   }
@@ -49,29 +46,46 @@ export default function Auth({ onClose, initialMode = 'signin' }) {
     e.preventDefault()
     if (!supabase) return setError('Supabase bağlantısı yapılandırılmamış (.env dosyasını kontrol edin).')
     setError('')
+
+    const cleanEmail = email.trim()
+    if (!cleanEmail) return setError('Lütfen e-posta adresini gir.')
     if (password.length < 6) return setError('Şifre en az 6 karakter olmalı.')
+
     setLoading('email')
     try {
       if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({
-          email,
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: cleanEmail,
           password,
           options: { emailRedirectTo: window.location.origin },
         })
-        if (error) throw error
+        if (signUpError) throw signUpError
+
+        // E-posta doğrulaması açıkken zaten kayıtlı kullanıcı kontrolü
+        if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setError('Bu e-posta ile zaten bir hesap var. Giriş yapmayı dene.')
+          setMode('signin')
+          return
+        }
+
         if (!data.session) {
           toast.success('Kayıt başarılı! E-postana gelen doğrulama bağlantısına tıkla.', 7000)
           setMode('signin')
         } else {
           toast.success('Hoş geldin! ✨')
+          onClose?.()
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password })
-        if (error) throw error
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        })
+        if (signInError) throw signInError
         toast.success('Tekrar hoş geldin!')
+        onClose?.()
       }
     } catch (err) {
-      setError(tr(err.message))
+      setError(translateAuthError(err))
     } finally {
       setLoading(null)
     }
