@@ -198,25 +198,35 @@ export function StickerPanel({ userId, boardId, onAdd, onAddCustom }) {
 /* ------------------------------------------------------------------ */
 
 const PREVIEW_STYLE = {
+  'aura-y2k': {
+    backgroundImage:
+      'radial-gradient(rgba(164,150,210,0.35) 1px, transparent 1px), linear-gradient(135deg, #fde2ef 0%, #e7deff 50%, #d8edff 100%)',
+    backgroundSize: '8px 8px, 100% 100%',
+  },
+  'dot-grid': {
+    backgroundColor: '#fcfbff',
+    backgroundImage: 'radial-gradient(rgba(164,150,210,0.45) 1.2px, transparent 1.2px)',
+    backgroundSize: '8px 8px',
+  },
   cork: {
     backgroundColor: '#b98a5c',
     backgroundImage: 'radial-gradient(#8a5f37 1px, transparent 1.6px)',
     backgroundSize: '6px 6px',
   },
   paper: {
-    backgroundColor: '#f5ece0',
-    backgroundImage: 'radial-gradient(#e2d3b8 0.8px, transparent 1px)',
+    backgroundColor: '#fbf9fc',
+    backgroundImage: 'radial-gradient(#e7e1f2 0.8px, transparent 1px)',
     backgroundSize: '5px 5px',
   },
   linen: {
-    backgroundColor: '#f1e7d8',
+    backgroundColor: '#f6f2fb',
     backgroundImage:
-      'repeating-linear-gradient(0deg, rgba(138,112,86,0.1) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, rgba(138,112,86,0.1) 0 1px, transparent 1px 4px)',
+      'repeating-linear-gradient(0deg, rgba(155,140,200,0.12) 0 1px, transparent 1px 4px), repeating-linear-gradient(90deg, rgba(155,140,200,0.12) 0 1px, transparent 1px 4px)',
   },
   grid: {
-    backgroundColor: '#fbfaf6',
+    backgroundColor: '#fbfaff',
     backgroundImage:
-      'linear-gradient(#d8cfc2 1px, transparent 1px), linear-gradient(90deg, #d8cfc2 1px, transparent 1px)',
+      'linear-gradient(rgba(186,174,226,0.45) 1px, transparent 1px), linear-gradient(90deg, rgba(186,174,226,0.45) 1px, transparent 1px)',
     backgroundSize: '10px 10px',
   },
 }
@@ -227,7 +237,7 @@ export function BackgroundPanel({ userId, boardId, backgroundConfig, onChangeCon
   const [uploading, setUploading] = useState(false)
 
   const isCustom = backgroundConfig?.type === 'custom' && Boolean(backgroundConfig?.customSrc)
-  const activePreset = backgroundConfig?.presetId || 'linen'
+  const activePreset = backgroundConfig?.presetId || 'aura-y2k'
   const blur = typeof backgroundConfig?.blur === 'number' ? backgroundConfig.blur : 0
   const opacity = typeof backgroundConfig?.opacity === 'number' ? backgroundConfig.opacity : 1
 

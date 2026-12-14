@@ -80,15 +80,15 @@ function roundRect(ctx, x, y, w, h, r) {
 
 function drawFallbackBackground(ctx) {
   const g = ctx.createLinearGradient(0, 0, STORY_W, STORY_H)
-  g.addColorStop(0, '#e9b99a')
-  g.addColorStop(0.5, '#c9764f')
-  g.addColorStop(1, '#5b3d2e')
+  g.addColorStop(0, '#fbd6ea')
+  g.addColorStop(0.5, '#d8cbff')
+  g.addColorStop(1, '#bfe2ff')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, STORY_W, STORY_H)
   const blobs = [
-    [200, 380, 420, 'rgba(244,198,78,0.35)'],
-    [900, 900, 520, 'rgba(159,179,154,0.35)'],
-    [300, 1600, 480, 'rgba(242,184,176,0.4)'],
+    [220, 380, 480, 'rgba(255,244,202,0.55)'],
+    [900, 900, 560, 'rgba(247,168,208,0.45)'],
+    [280, 1600, 520, 'rgba(182,221,255,0.55)'],
   ]
   for (const [x, y, r, c] of blobs) {
     const rg = ctx.createRadialGradient(x, y, 0, x, y, r)
@@ -114,7 +114,7 @@ function drawLock(ctx, cx, cy, s) {
   ctx.fillStyle = 'rgba(255,255,255,0.95)'
   roundRect(ctx, -s * 0.5, s * 0.05, s, s * 0.75, s * 0.16)
   ctx.fill()
-  ctx.fillStyle = 'rgba(201,118,79,0.95)'
+  ctx.fillStyle = 'rgba(186,148,236,0.95)'
   ctx.beginPath()
   ctx.arc(0, s * 0.36, s * 0.09, 0, Math.PI * 2)
   ctx.fill()

@@ -4,14 +4,13 @@
 const cache = new Map()
 
 const PASTELS = {
-  'pastel-rose': '#f5deda',
-  'pastel-sage': '#dfe8dc',
-  'pastel-sky': '#dce6ee',
-  'pastel-lilac': '#e5dcef',
-  'pastel-butter': '#f7ecc7',
-  'pastel-champagne': '#f5ebd3',
-  'pastel-plum': '#eadde4',
-  'pastel-espresso': '#332623',
+  'pastel-rose': '#fde4ef',
+  'pastel-lilac': '#ebe2ff',
+  'pastel-sky': '#dceeff',
+  'pastel-butter': '#fef5d4',
+  'pastel-sage': '#e2f2ea',
+  'pastel-champagne': '#f7efe0',
+  'pastel-plum': '#efe4f5',
 }
 
 function seeded(seed = 7) {
@@ -29,26 +28,79 @@ function makeCanvas(w, h = w) {
   return c
 }
 
-function cork() {
-  const size = 256
+/**
+ * Tam tuval boyutunda Soft Pinterest Y2K Pastel Aura + hafif noktalı dijital defter zemini üretir.
+ */
+export function renderAuraY2KCanvas(width = 900, height = 1200) {
+  const key = `aura-y2k-${width}x${height}`
+  if (cache.has(key)) return cache.get(key)
+
+  const c = makeCanvas(width, height)
+  const ctx = c.getContext('2d')
+
+  // Süt beyazı baz
+  ctx.fillStyle = '#fcfbff'
+  ctx.fillRect(0, 0, width, height)
+
+  // Pastel aura ışık bulutları (toz pembe, bebek mavisi, pastel lila, tereyağı sarısı)
+  const clouds = [
+    [width * 0.14, height * 0.16, Math.max(width, height) * 0.48, 'rgba(253, 206, 232, 0.65)'],
+    [width * 0.86, height * 0.18, Math.max(width, height) * 0.5, 'rgba(202, 230, 255, 0.68)'],
+    [width * 0.78, height * 0.82, Math.max(width, height) * 0.52, 'rgba(222, 208, 255, 0.62)'],
+    [width * 0.22, height * 0.84, Math.max(width, height) * 0.46, 'rgba(254, 243, 199, 0.68)'],
+    [width * 0.5, height * 0.5, Math.max(width, height) * 0.4, 'rgba(255, 255, 255, 0.55)'],
+  ]
+
+  for (const [x, y, r, color] of clouds) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, color)
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, width, height)
+  }
+
+  // Zarif noktalı dijital defter dokusu
+  ctx.fillStyle = 'rgba(155, 140, 201, 0.22)'
+  const step = 28
+  for (let y = step / 2; y < height; y += step) {
+    for (let x = step / 2; x < width; x += step) {
+      ctx.beginPath()
+      ctx.arc(x, y, 1.15, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  cache.set(key, c)
+  return c
+}
+
+function dotGrid() {
+  const size = 28
   const c = makeCanvas(size)
   const ctx = c.getContext('2d')
-  const r = seeded(11)
-  ctx.fillStyle = '#b98a5c'
+  ctx.fillStyle = '#fcfbff'
   ctx.fillRect(0, 0, size, size)
-  const tones = ['#9c6f43', '#a87b4e', '#c9a074', '#d4ae84', '#8a5f37', '#c39566']
-  for (let i = 0; i < 2600; i++) {
-    ctx.fillStyle = tones[Math.floor(r() * tones.length)]
-    ctx.globalAlpha = 0.35 + r() * 0.5
-    const x = r() * size
-    const y = r() * size
-    const w = 1 + r() * 3.2
-    const h = 1 + r() * 2.4
-    ctx.beginPath()
-    ctx.ellipse(x, y, w, h, r() * Math.PI, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.globalAlpha = 1
+  ctx.fillStyle = 'rgba(164, 150, 210, 0.34)'
+  ctx.beginPath()
+  ctx.arc(size / 2, size / 2, 1.35, 0, Math.PI * 2)
+  ctx.fill()
+  return c
+}
+
+function grid() {
+  const size = 36
+  const c = makeCanvas(size)
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#fbfaff'
+  ctx.fillRect(0, 0, size, size)
+  ctx.strokeStyle = 'rgba(186, 174, 226, 0.38)'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(0, 0.5)
+  ctx.lineTo(size, 0.5)
+  ctx.moveTo(0.5, 0)
+  ctx.lineTo(0.5, size)
+  ctx.stroke()
   return c
 }
 
@@ -57,22 +109,12 @@ function paper() {
   const c = makeCanvas(size)
   const ctx = c.getContext('2d')
   const r = seeded(23)
-  ctx.fillStyle = '#f5ece0'
+  ctx.fillStyle = '#fbf9fc'
   ctx.fillRect(0, 0, size, size)
-  for (let i = 0; i < 1800; i++) {
-    ctx.fillStyle = r() > 0.5 ? '#e8dbc6' : '#fcf8f2'
-    ctx.globalAlpha = 0.25 + r() * 0.35
+  for (let i = 0; i < 1200; i++) {
+    ctx.fillStyle = r() > 0.5 ? '#efeaf7' : '#ffffff'
+    ctx.globalAlpha = 0.22 + r() * 0.25
     ctx.fillRect(r() * size, r() * size, 1.2, 1.2)
-  }
-  ctx.strokeStyle = '#dccbad'
-  for (let i = 0; i < 40; i++) {
-    ctx.globalAlpha = 0.12 + r() * 0.15
-    ctx.beginPath()
-    const x = r() * size
-    const y = r() * size
-    ctx.moveTo(x, y)
-    ctx.quadraticCurveTo(x + r() * 10, y + r() * 6, x + 6 + r() * 14, y + r() * 4)
-    ctx.stroke()
   }
   ctx.globalAlpha = 1
   return c
@@ -82,9 +124,9 @@ function linen() {
   const size = 128
   const c = makeCanvas(size)
   const ctx = c.getContext('2d')
-  ctx.fillStyle = '#f1e7d8'
+  ctx.fillStyle = '#f6f2fb'
   ctx.fillRect(0, 0, size, size)
-  ctx.strokeStyle = 'rgba(138, 112, 86, 0.08)'
+  ctx.strokeStyle = 'rgba(155, 140, 200, 0.08)'
   ctx.lineWidth = 1
   for (let i = 0; i < size; i += 4) {
     ctx.beginPath()
@@ -99,20 +141,20 @@ function linen() {
   return c
 }
 
-function grid() {
-  const size = 40
+function cork() {
+  const size = 256
   const c = makeCanvas(size)
   const ctx = c.getContext('2d')
-  ctx.fillStyle = '#fbfaf6'
+  const r = seeded(11)
+  ctx.fillStyle = '#b98a5c'
   ctx.fillRect(0, 0, size, size)
-  ctx.strokeStyle = '#d8cfc2'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(0, 0.5)
-  ctx.lineTo(size, 0.5)
-  ctx.moveTo(0.5, 0)
-  ctx.lineTo(0.5, size)
-  ctx.stroke()
+  const tones = ['#9c6f43', '#a87b4e', '#c9a074', '#d4ae84']
+  for (let i = 0; i < 1800; i++) {
+    ctx.fillStyle = tones[Math.floor(r() * tones.length)]
+    ctx.globalAlpha = 0.35 + r() * 0.45
+    ctx.fillRect(r() * size, r() * size, 2, 2)
+  }
+  ctx.globalAlpha = 1
   return c
 }
 
@@ -123,9 +165,9 @@ function solid(color) {
   ctx.fillStyle = color
   ctx.fillRect(0, 0, size, size)
   const r = seeded(5)
-  for (let i = 0; i < 120; i++) {
-    ctx.fillStyle = r() > 0.5 ? '#ffffff' : '#000000'
-    ctx.globalAlpha = 0.025
+  for (let i = 0; i < 100; i++) {
+    ctx.fillStyle = r() > 0.5 ? '#ffffff' : '#9c8ec4'
+    ctx.globalAlpha = 0.03
     ctx.fillRect(r() * size, r() * size, 1, 1)
   }
   ctx.globalAlpha = 1
@@ -135,9 +177,10 @@ function solid(color) {
 export function getBackgroundPattern(style) {
   if (cache.has(style)) return cache.get(style)
   let canvas
-  if (style === 'cork') canvas = cork()
-  else if (style === 'linen') canvas = linen()
+  if (style === 'dot-grid') canvas = dotGrid()
   else if (style === 'grid') canvas = grid()
+  else if (style === 'linen') canvas = linen()
+  else if (style === 'cork') canvas = cork()
   else if (PASTELS[style]) canvas = solid(PASTELS[style])
   else canvas = paper()
   cache.set(style, canvas)
@@ -166,7 +209,6 @@ export function renderCustomBackgroundCanvas(img, width, height, blurPx = 0) {
     return out
   }
 
-  // Kademeli downscale/upscale blur: Safari dahil her cihazda hızlı ve CORS-güvenli
   const factor = Math.max(1.5, 1 + blurPx * 0.9)
   const smallW = Math.max(16, Math.round(width / factor))
   const smallH = Math.max(16, Math.round(height / factor))
@@ -185,7 +227,6 @@ export function renderCustomBackgroundCanvas(img, width, height, blurPx = 0) {
   if ('filter' in ctx) {
     ctx.filter = `blur(${Math.min(12, blurPx * 0.45)}px)`
   }
-  // Kenarlarda şeffaf boşluk kalmaması için hafif taşırarak çiz
   const bleed = Math.ceil(blurPx * 1.4)
   ctx.drawImage(temp, -bleed, -bleed, width + bleed * 2, height + bleed * 2)
   ctx.filter = 'none'

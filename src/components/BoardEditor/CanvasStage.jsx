@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { Stage, Layer, Rect, Group, Image as KImage, Text, Line, Transformer, Circle } from 'react-konva'
 import useImage from '../../hooks/useImage'
 import { getBoardSize } from '../../lib/constants'
-import { getBackgroundPattern, hasNotebookMargin, renderCustomBackgroundCanvas } from '../../lib/backgrounds'
+import { getBackgroundPattern, hasNotebookMargin, renderAuraY2KCanvas, renderCustomBackgroundCanvas } from '../../lib/backgrounds'
 
 const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
@@ -69,7 +69,7 @@ function bakeTransform(node, item, onChange, { text = false } = {}) {
 
 function ImageItem({ item, ...ctx }) {
   const [img, status] = useImage(item.src)
-  const [tapeImg] = useImage('/stickers/washi-gold.svg')
+  const [tapeImg] = useImage('/stickers/washi-lilac.svg')
   const common = useCommonHandlers(item, ctx)
   const { width: w, height: h, frame = 'polaroid' } = item
   const hasShadow = item.shadow !== false
@@ -275,13 +275,13 @@ function SlotItem({ item, onSlotClick, ...ctx }) {
         y={pad + (polaroid ? 0 : 4)}
         width={iw - (polaroid ? 0 : 8)}
         height={ih - (polaroid ? 0 : 8)}
-        fill={polaroid ? '#f5ede0' : undefined}
-        stroke="#cbb596"
+        fill={polaroid ? '#f8f5fe' : undefined}
+        stroke="#c9bcee"
         strokeWidth={1.8}
         dash={[7, 6]}
         cornerRadius={polaroid ? 2 : 5}
       />
-      <Circle x={w / 2} y={cy} radius={btnRadius} fill="#c26d51" opacity={0.92} />
+      <Circle x={w / 2} y={cy} radius={btnRadius} fill="#e374a4" opacity={0.92} />
       <Line
         points={[w / 2 - crossHalf, cy, w / 2 + crossHalf, cy]}
         stroke="#fff"
@@ -399,12 +399,21 @@ const CanvasStage = forwardRef(function CanvasStage(
     return renderCustomBackgroundCanvas(customBgImg, boardW, boardH, bgBlur)
   }, [isCustomBg, customBgImg, boardW, boardH, bgBlur])
 
-  const activePreset = backgroundConfig?.presetId || background || 'linen'
-  const pattern = getBackgroundPattern(activePreset)
+  const activePreset = backgroundConfig?.presetId || background || 'aura-y2k'
+  const isAuraPreset = !isCustomBg && activePreset === 'aura-y2k'
+  const auraCanvas = useMemo(
+    () => (isAuraPreset ? renderAuraY2KCanvas(boardW, boardH) : null),
+    [isAuraPreset, boardW, boardH],
+  )
+  const pattern = isAuraPreset ? null : getBackgroundPattern(activePreset)
   const blurredPresetCanvas = useMemo(() => {
-    if (isCustomBg || bgBlur <= 0.5) return null
+    if (isCustomBg) return null
+    if (isAuraPreset) {
+      return bgBlur > 0.5 ? renderCustomBackgroundCanvas(auraCanvas, boardW, boardH, bgBlur) : auraCanvas
+    }
+    if (bgBlur <= 0.5) return null
     return renderCustomBackgroundCanvas(pattern, boardW, boardH, bgBlur)
-  }, [isCustomBg, pattern, boardW, boardH, bgBlur])
+  }, [isCustomBg, isAuraPreset, auraCanvas, pattern, boardW, boardH, bgBlur])
 
   const ctx = { readOnly, onSelect, onChange, onEditText, registerNode }
   const isText = selected?.type === 'text'
@@ -426,8 +435,8 @@ const CanvasStage = forwardRef(function CanvasStage(
           onTouchStart={deselectIfEmpty}
         >
           <Layer>
-            {/* Opaklık düşürüldüğünde alttan sıcak krem kağıt zemini görünsün */}
-            <Rect name="background" width={boardW} height={boardH} fill="#faf5ec" />
+            {/* Opaklık düşürüldüğünde alttan süt beyazı zemin görünsün */}
+            <Rect name="background" width={boardW} height={boardH} fill="#fcfbff" />
 
             {isCustomBg && customBgCanvas ? (
               <KImage
@@ -507,9 +516,9 @@ const CanvasStage = forwardRef(function CanvasStage(
               }
               anchorSize={isCoarse ? 18 : 11}
               anchorCornerRadius={isCoarse ? 9 : 6}
-              anchorStroke="#c26d51"
-              anchorFill="#fcf9f4"
-              borderStroke="#c26d51"
+              anchorStroke="#c49df8"
+              anchorFill="#ffffff"
+              borderStroke="#e374a4"
               borderStrokeWidth={1.6}
               rotateAnchorOffset={isCoarse ? 34 : 26}
               rotationSnaps={[0, 90, 180, 270]}

@@ -63,10 +63,10 @@ export function newTextItem(overrides = {}, orientation = 'portrait') {
     width: 460,
     height: 80,
     rotation: 0,
-    text: '2027 benim yılım ✨',
-    fontFamily: 'Caveat',
+    text: '✦ 2027 my dream era ✦',
+    fontFamily: 'Instrument Serif',
     fontSize: 60,
-    fill: '#281e1c',
+    fill: '#2a2438',
     align: 'center',
     ...overrides,
   }
@@ -125,10 +125,10 @@ export function createTemplate(templateId, orientation = 'portrait') {
           x: bw / 2,
           y: 46,
           width: bw - 120,
-          text: '2027 · Vision Board',
-          fontFamily: 'Cormorant Garamond',
-          fontSize: 44,
-          fill: '#281e1c',
+          text: '✦ 2027 · Vision Board ✦',
+          fontFamily: 'Instrument Serif',
+          fontSize: 46,
+          fill: '#2a2438',
         },
         orientation,
       ),
@@ -154,31 +154,31 @@ export function createTemplate(templateId, orientation = 'portrait') {
       }
     }
 
-    // Köşelere zarif washi bant detayları
+    // Köşelere zarif Y2K kurdele ve gümüş yıldız detayları
     items.push({
       id: uid(),
       type: 'sticker',
-      stickerId: 'washi-gold',
-      src: '/stickers/washi-gold.svg',
-      x: marginX + 55,
-      y: topSpace - 2,
-      width: 120,
-      height: 34,
-      rotation: -18,
+      stickerId: 'bow-pink',
+      src: '/stickers/bow-pink.svg',
+      x: marginX + 44,
+      y: topSpace - 6,
+      width: 92,
+      height: 72,
+      rotation: -14,
     })
     items.push({
       id: uid(),
       type: 'sticker',
-      stickerId: 'washi-sage',
-      src: '/stickers/washi-sage.svg',
-      x: bw - marginX - 55,
-      y: topSpace - 2,
-      width: 120,
-      height: 34,
-      rotation: 18,
+      stickerId: 'chrome-star',
+      src: '/stickers/chrome-star.svg',
+      x: bw - marginX - 38,
+      y: topSpace - 8,
+      width: 68,
+      height: 68,
+      rotation: 12,
     })
 
-    return { background: 'linen', items }
+    return { background: 'aura-y2k', items }
   }
 
   if (templateId === 'grid30') {
@@ -197,10 +197,10 @@ export function createTemplate(templateId, orientation = 'portrait') {
           x: bw / 2,
           y: 38,
           width: bw - 100,
-          text: '2027 · BÜYÜK VİZYON PANOSU',
-          fontFamily: 'Cormorant Garamond',
-          fontSize: 36,
-          fill: '#281e1c',
+          text: '✦ 2027 · DREAM COLLAGE ✦',
+          fontFamily: 'Instrument Serif',
+          fontSize: 38,
+          fill: '#2a2438',
         },
         orientation,
       ),
@@ -221,35 +221,46 @@ export function createTemplate(templateId, orientation = 'portrait') {
       }
     }
 
-    return { background: 'paper', items }
+    return { background: 'dot-grid', items }
   }
 
   // Sınırsız Serbest Tuval (Free-form)
   return {
-    background: 'linen',
+    background: 'aura-y2k',
     items: [
       newTextItem(
         {
           x: bw / 2,
           y: 96,
-          text: '2027 Vision Board',
-          fontFamily: 'Cormorant Garamond',
+          text: '✦ 2027 Vision Board ✦',
+          fontFamily: 'Instrument Serif',
           fontSize: 68,
           width: Math.min(720, bw - 80),
-          fill: '#281e1c',
+          fill: '#2a2438',
         },
         orientation,
       ),
       {
         id: uid(),
         type: 'sticker',
-        stickerId: 'sparkle',
-        src: '/stickers/sparkle.svg',
-        x: bw / 2 + 250,
+        stickerId: 'bow-pink',
+        src: '/stickers/bow-pink.svg',
+        x: bw / 2 - 235,
+        y: 92,
+        width: 86,
+        height: 68,
+        rotation: -12,
+      },
+      {
+        id: uid(),
+        type: 'sticker',
+        stickerId: 'chrome-star',
+        src: '/stickers/chrome-star.svg',
+        x: bw / 2 + 235,
         y: 88,
-        width: 58,
-        height: 58,
-        rotation: 8,
+        width: 66,
+        height: 66,
+        rotation: 10,
       },
     ],
   }

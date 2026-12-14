@@ -3,9 +3,10 @@ import {
   ImagePlus, Type, Sticker, Palette, LayoutGrid, ListChecks, Lock, Trash2,
   ArrowUpToLine, ArrowDownToLine, RotateCcw, RotateCw, Copy, Replace, PencilLine,
   Cloud, CloudOff, Loader2, Hourglass, MoreVertical, LogOut, RefreshCcw, Download,
-  X, PartyPopper, SlidersHorizontal, RectangleVertical, RectangleHorizontal,
+  X, PartyPopper, SlidersHorizontal, RectangleVertical, RectangleHorizontal, Zap, RotateCcw as ResetIcon,
 } from 'lucide-react'
 import CanvasStage from './CanvasStage'
+import ConfettiBurst from '../ConfettiBurst'
 import PhotoPanel from './PhotoPanel'
 import TextPanel from './TextPanel'
 import { StickerPanel, BackgroundPanel, TemplatePanel, TEMPLATE_OPTIONS } from './Panels'
@@ -77,7 +78,7 @@ function useFontsReady() {
 
 function initBgConfig(board) {
   const saved = board.canvas_json?.backgroundConfig
-  const presetId = board.background_style || 'linen'
+  const presetId = board.background_style || 'aura-y2k'
   if (saved && typeof saved === 'object') {
     return {
       type: saved.type === 'custom' && saved.customSrc ? 'custom' : 'preset',
@@ -90,7 +91,17 @@ function initBgConfig(board) {
   return { type: 'preset', presetId, customSrc: null, blur: 0, opacity: 1 }
 }
 
-export default function BoardEditor({ board, user, readOnly = false, onLocked, onReset, onSignOut }) {
+export default function BoardEditor({
+  board,
+  user,
+  readOnly = false,
+  isDemoUnlocked = false,
+  onLocked,
+  onDemoLocked,
+  onResetDemo,
+  onReset,
+  onSignOut,
+}) {
   const toast = useToast()
   const stageApi = useRef(null)
   const fontsReady = useFontsReady()
@@ -124,11 +135,13 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
   const [saveState, setSaveState] = useState(board.persisted ? 'saved' : 'dirty')
   const [lockOpen, setLockOpen] = useState(false)
   const [locking, setLocking] = useState(false)
+  const [demoLocking, setDemoLocking] = useState(false)
   const [lockStep, setLockStep] = useState('')
   const [storyCard, setStoryCard] = useState(null)
+  const [pendingDemoPayload, setPendingDemoPayload] = useState(null)
 
   const selected = useMemo(() => items.find((i) => i.id === selectedId) || null, [items, selectedId])
-  const background = backgroundConfig.presetId || 'linen'
+  const background = backgroundConfig.presetId || 'aura-y2k'
 
   // Bir öğe seçildiğinde masaüstünde sağ panel açıksa ve kullanıcı özellik düzenlemek isterse kolay erişim
   const handleSelectItem = useCallback((id) => {
@@ -455,6 +468,53 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
     }
   }
 
+  /* ---------------- 10 saniyelik demo kilidi ---------------- */
+  const handleDemoLock = async () => {
+    setDemoLocking(true)
+    clearTimeout(saveTimer.current)
+    try {
+      setSelectedId(null)
+      await nextFrame()
+
+      // Taslağı kalıcı kilitlemeden arka planda kaydet
+      persist({ silent: true })
+
+      let boardDataUrl = null
+      try {
+        boardDataUrl = stageApi.current?.exportDataURL(0.75, 'image/jpeg')
+      } catch (e) {
+        console.warn('Demo tuval görüntüsü alınamadı', e)
+      }
+
+      const blob = await generateStoryCard({ boardDataUrl, wishCount: wishes.length })
+
+      const snapshot = {
+        id: boardIdRef.current,
+        title: board.title || '2027 Vision Board',
+        background_style: background,
+        canvas_json: {
+          version: 2,
+          orientation,
+          backgroundConfig,
+          items,
+          wishes_backup: wishes,
+        },
+        wishes,
+        wish_count: wishes.length,
+        persisted: persistedRef.current,
+      }
+
+      setPendingDemoPayload({ cardBlob: blob, blurredPreviewUrl: boardDataUrl, snapshot })
+      setLockOpen(false)
+      setStoryCard(blob)
+      toast.info('⚡ Demo kilidi aktif! Kartı inceledikten sonra 10 sn geri sayım başlayacak.')
+    } catch (e) {
+      toast.error(e.message || 'Demo kilidi başlatılamadı.')
+    } finally {
+      setDemoLocking(false)
+    }
+  }
+
   const downloadBoard = () => {
     try {
       setSelectedId(null)
@@ -544,6 +604,7 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
 
   return (
     <div className="paper-bg flex h-[100dvh] flex-col">
+      {isDemoUnlocked && <ConfettiBurst count={48} />}
       {/* Üst bar */}
       <header className="relative z-30 flex shrink-0 items-center gap-2 border-b border-cream-200/90 bg-cream-50/90 px-3 py-2.5 backdrop-blur-md sm:px-5">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -640,9 +701,22 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
         </button>
 
         {readOnly ? (
-          <button type="button" className="btn-primary px-3 sm:px-4" onClick={downloadBoard}>
-            <Download className="h-4 w-4" /> <span className="hidden sm:inline">Panoyu İndir</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {isDemoUnlocked && onResetDemo && (
+              <button
+                type="button"
+                className="btn-accent px-3.5 sm:px-4"
+                onClick={() => onResetDemo(wishes)}
+              >
+                <ResetIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">Demo Kilidini Sıfırla (Editöre Dön)</span>
+                <span className="sm:hidden">Editöre Dön</span>
+              </button>
+            )}
+            <button type="button" className="btn-primary px-3 sm:px-4" onClick={downloadBoard}>
+              <Download className="h-4 w-4" /> <span className="hidden sm:inline">Panoyu İndir</span>
+            </button>
+          </div>
         ) : (
           <button type="button" className="btn-accent px-3 sm:px-4" onClick={() => setLockOpen(true)}>
             <Lock className="h-4 w-4" />
@@ -763,9 +837,17 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
           )}
 
           {readOnly && (
-            <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
-              <span className="flex items-center gap-2 rounded-full bg-white/90 px-4 py-2 text-sm shadow-soft">
-                <PartyPopper className="h-4 w-4 text-terra-500" /> Bir yıl önceki hayallerin
+            <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center px-3">
+              <span className="chrome-pill flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-plum-800 shadow-soft sm:text-sm">
+                {isDemoUnlocked ? (
+                  <>
+                    <Zap className="h-4 w-4 text-terra-500" /> Demo Kapsül Açıldı! Sağdan dileklerini tikleyip test edebilirsin ✦
+                  </>
+                ) : (
+                  <>
+                    <PartyPopper className="h-4 w-4 text-terra-500" /> Bir yıl önceki hayallerin ✦
+                  </>
+                )}
               </span>
             </div>
           )}
@@ -898,19 +980,28 @@ export default function BoardEditor({ board, user, readOnly = false, onLocked, o
         open={lockOpen}
         onClose={() => setLockOpen(false)}
         onConfirm={handleLock}
+        onDemoConfirm={handleDemoLock}
         wishCount={wishes.length}
         itemCount={items.filter((i) => i.type !== 'slot').length}
         loading={locking}
+        demoLoading={demoLocking}
         step={lockStep}
       />
 
       {storyCard && (
         <StoryCardGenerator
+          title={pendingDemoPayload ? '⚡ Demo Kilitlendi · Story Kartın' : 'Panon kilitlendi 🔒'}
           blob={storyCard}
           onClose={() => {
             const b = storyCard
+            const demoPayload = pendingDemoPayload
             setStoryCard(null)
-            onLocked?.(b)
+            setPendingDemoPayload(null)
+            if (demoPayload) {
+              onDemoLocked?.(demoPayload)
+            } else {
+              onLocked?.(b)
+            }
           }}
         />
       )}
