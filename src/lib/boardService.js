@@ -17,6 +17,17 @@ function isBoardOpen(row) {
   return Date.now() >= new Date(row.unlock_date).getTime()
 }
 
+function buildCanvasPayload({ items, orientation = 'portrait', backgroundConfig = null, wishesBackup = null }) {
+  const payload = {
+    version: 2,
+    orientation,
+    items,
+  }
+  if (backgroundConfig) payload.backgroundConfig = backgroundConfig
+  if (Array.isArray(wishesBackup)) payload.wishes_backup = wishesBackup
+  return payload
+}
+
 /**
  * Kullanıcının panosunu getirir.
  * Önce güvenli RPC (get_my_board) dener; RPC tanımlı değilse doğrudan boards/wishes
@@ -25,13 +36,11 @@ function isBoardOpen(row) {
 export async function fetchMyBoard(userId) {
   if (!supabase || !userId) return null
 
-  // 1) Öncelik: RPC (kilitliyken canvas_json ve wishes içeriğini sunucuda gizler)
   const rpcRes = await supabase.rpc('get_my_board')
   if (!rpcRes.error) {
     return rpcRes.data ? { ...rpcRes.data, persisted: true } : null
   }
 
-  // 2) Yedek: Doğrudan tablo sorgusu (ör. RPC henüz oluşturulmamışsa)
   let row = null
   const fullRes = await supabase
     .from('boards')
@@ -42,7 +51,6 @@ export async function fetchMyBoard(userId) {
   if (!fullRes.error) {
     row = fullRes.data
   } else {
-    // Sütun seviyesinde canvas_json yetkisi kısıtlıysa canvas_json olmadan sorgula
     const metaRes = await supabase
       .from('boards')
       .select('id, user_id, title, background_style, is_locked, unlock_date, locked_card_url, created_at')
@@ -67,6 +75,9 @@ export async function fetchMyBoard(userId) {
     if (!wRes.error && Array.isArray(wRes.data)) {
       wishes = wRes.data
       wishCount = wishes.length
+    } else if (Array.isArray(row.canvas_json?.wishes_backup)) {
+      wishes = row.canvas_json.wishes_backup
+      wishCount = wishes.length
     }
   } else {
     const cRes = await supabase
@@ -81,24 +92,24 @@ export async function fetchMyBoard(userId) {
   return {
     id: row.id,
     title: row.title,
-    background_style: row.background_style || 'paper',
+    background_style: row.background_style || 'linen',
     is_locked: Boolean(row.is_locked),
     unlock_date: row.unlock_date,
     locked_card_url: row.locked_card_url,
     created_at: row.created_at,
     is_open: open,
     wish_count: wishCount,
-    canvas_json: open ? row.canvas_json || { version: 1, items: [] } : null,
+    canvas_json: open ? row.canvas_json || { version: 2, items: [] } : null,
     wishes: open ? wishes : [],
     persisted: true,
   }
 }
 
-export async function createBoard({ id, userId, background, items }) {
+export async function createBoard({ id, userId, background, items, orientation, backgroundConfig, wishesBackup }) {
   const payload = {
     user_id: userId,
-    background_style: background,
-    canvas_json: { version: 1, items },
+    background_style: background || 'linen',
+    canvas_json: buildCanvasPayload({ items, orientation, backgroundConfig, wishesBackup }),
   }
   if (id) payload.id = id
 
@@ -111,17 +122,18 @@ export async function createBoard({ id, userId, background, items }) {
   return { ...data, persisted: true }
 }
 
-/**
- * Panoyu kaydeder. Kayıt veritabanında henüz yoksa otomatik oluşturur (upsert),
- * varsa günceller ve gerçek pano kimliğini döner.
- */
-export async function saveBoard(boardId, { userId, background, items, title, persisted = true }) {
+export async function saveBoard(
+  boardId,
+  { userId, background, items, orientation, backgroundConfig, wishesBackup, title, persisted = true },
+) {
   if (!persisted && userId) {
-    const created = await createBoard({ id: boardId, userId, background, items })
+    const created = await createBoard({ id: boardId, userId, background, items, orientation, backgroundConfig, wishesBackup })
     return created.id
   }
 
-  const patch = { canvas_json: { version: 1, items } }
+  const patch = {
+    canvas_json: buildCanvasPayload({ items, orientation, backgroundConfig, wishesBackup }),
+  }
   if (background) patch.background_style = background
   if (title) patch.title = title
 
@@ -134,32 +146,43 @@ export async function saveBoard(boardId, { userId, background, items, title, per
 
   if (error) throw friendly(error, 'Pano kaydedilemedi.')
 
-  // Eğer satır henüz veritabanında yoksa upsert ile oluştur
   if (!data && userId) {
-    const created = await createBoard({ id: boardId, userId, background, items })
+    const created = await createBoard({ id: boardId, userId, background, items, orientation, backgroundConfig, wishesBackup })
     return created.id
   }
 
   return data?.id || boardId
 }
 
-/** Panoyu kilitler. Satır henüz oluşturulmamışsa önce taslak olarak ekler, ardından kilitler. */
-export async function lockBoard(boardId, { userId, background, items, lockedCardUrl, persisted = true }) {
+export async function lockBoard(
+  boardId,
+  { userId, background, items, orientation, backgroundConfig, wishesBackup, lockedCardUrl, persisted = true },
+) {
   let targetId = boardId
   if (!persisted && userId) {
-    const created = await createBoard({ id: boardId, userId, background: background || 'paper', items })
+    const created = await createBoard({
+      id: boardId,
+      userId,
+      background: background || 'linen',
+      items,
+      orientation,
+      backgroundConfig,
+      wishesBackup,
+    })
     targetId = created.id
+  }
+
+  const lockPatch = {
+    canvas_json: buildCanvasPayload({ items, orientation, backgroundConfig, wishesBackup }),
+    background_style: background || 'linen',
+    locked_card_url: lockedCardUrl || null,
+    is_locked: true,
+    unlock_date: UNLOCK_DATE_ISO,
   }
 
   const { data, error } = await supabase
     .from('boards')
-    .update({
-      canvas_json: { version: 1, items },
-      background_style: background,
-      locked_card_url: lockedCardUrl || null,
-      is_locked: true,
-      unlock_date: UNLOCK_DATE_ISO,
-    })
+    .update(lockPatch)
     .eq('id', targetId)
     .select('id')
     .maybeSingle()
@@ -167,17 +190,16 @@ export async function lockBoard(boardId, { userId, background, items, lockedCard
   if (error) throw friendly(error, 'Pano kilitlenemedi.')
 
   if (!data && userId) {
-    const created = await createBoard({ id: boardId, userId, background: background || 'paper', items })
-    const retry = await supabase
-      .from('boards')
-      .update({
-        canvas_json: { version: 1, items },
-        background_style: background,
-        locked_card_url: lockedCardUrl || null,
-        is_locked: true,
-        unlock_date: UNLOCK_DATE_ISO,
-      })
-      .eq('id', created.id)
+    const created = await createBoard({
+      id: boardId,
+      userId,
+      background: background || 'linen',
+      items,
+      orientation,
+      backgroundConfig,
+      wishesBackup,
+    })
+    const retry = await supabase.from('boards').update(lockPatch).eq('id', created.id)
     if (retry.error) throw friendly(retry.error, 'Pano kilitlenemedi.')
     return created.id
   }
@@ -185,7 +207,6 @@ export async function lockBoard(boardId, { userId, background, items, lockedCard
   return targetId
 }
 
-/** Taslak panoyu sıfırla (sadece kilitli değilken). */
 export async function deleteBoard(boardId) {
   const { error } = await supabase.from('boards').delete().eq('id', boardId)
   if (error) throw friendly(error, 'Pano silinemedi.')

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Upload, Search, Loader2, ImageOff, Frame, Square, Image as ImageIcon } from 'lucide-react'
+import { Upload, Search, Loader2, ImageOff, Frame, Square, Image as ImageIcon, Paperclip } from 'lucide-react'
 import { compressAndUpload } from '../../lib/imageUpload'
 import { searchUnsplash, trackUnsplashDownload, isUnsplashConfigured } from '../../lib/unsplash'
 import { useToast } from '../../context/ToastContext'
 
-const SUGGESTIONS = ['seyahat', 'deniz', 'kitap', 'spor', 'kahve', 'barselona', 'mezuniyet', 'doğa', 'yoga', 'ofis']
+const SUGGESTIONS = ['seyahat', 'estetik kahve', 'deniz', 'kitap', 'pilates', 'barselona', 'mezuniyet', 'çiçek', 'sabah rutini', 'sanat']
 
 export default function PhotoPanel({ userId, boardId, onPick, target, frame, setFrame }) {
   const toast = useToast()
@@ -15,11 +15,12 @@ export default function PhotoPanel({ userId, boardId, onPick, target, frame, set
   const handleFiles = async (files) => {
     const list = Array.from(files || [])
     if (!list.length) return
-    const toProcess = target ? list.slice(0, 1) : list.slice(0, 10)
+    // Kapasite sınırı kaldırıldı: tekli çerçeve hedefi yoksa seçilen tüm fotoğraflar sıkıştırılıp eklenir
+    const toProcess = target ? list.slice(0, 1) : list
     setUploading(toProcess.length)
     for (const file of toProcess) {
       try {
-        const res = await compressAndUpload(file, { userId, boardId })
+        const res = await compressAndUpload(file, { userId, boardId, kind: 'photo' })
         onPick({ src: res.url, naturalWidth: res.naturalWidth, naturalHeight: res.naturalHeight, source: 'upload' })
       } catch (e) {
         toast.error(e.message)
@@ -38,15 +39,16 @@ export default function PhotoPanel({ userId, boardId, onPick, target, frame, set
         </div>
       )}
 
-      <div className="grid grid-cols-2 rounded-full bg-cream-200 p-1 text-sm font-medium">
+      <div className="grid grid-cols-2 rounded-full bg-cream-200/80 p-1 text-xs font-semibold">
         {[
-          ['upload', 'Cihazdan'],
-          ['unsplash', 'Unsplash'],
+          ['upload', 'Cihazdan Yükle'],
+          ['unsplash', 'Unsplash Arama'],
         ].map(([id, label]) => (
           <button
+            type="button"
             key={id}
             onClick={() => setTab(id)}
-            className={`rounded-full py-2 transition ${tab === id ? 'bg-white shadow-softer' : 'text-ink-500'}`}
+            className={`rounded-full py-2 transition ${tab === id ? 'bg-white text-ink-900 shadow-softer' : 'text-ink-500'}`}
           >
             {label}
           </button>
@@ -55,18 +57,22 @@ export default function PhotoPanel({ userId, boardId, onPick, target, frame, set
 
       {!target && (
         <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-500">Çerçeve</p>
-          <div className="grid grid-cols-3 gap-2">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-500">Çerçeve Stili</p>
+          <div className="grid grid-cols-4 gap-1.5">
             {[
               ['polaroid', 'Polaroid', Frame],
+              ['taped', 'Bantlı', Paperclip],
               ['plain', 'İnce', Square],
-              ['none', 'Çerçevesiz', ImageIcon],
+              ['none', 'Yok', ImageIcon],
             ].map(([id, label, Icon]) => (
               <button
+                type="button"
                 key={id}
                 onClick={() => setFrame(id)}
-                className={`flex flex-col items-center gap-1 rounded-2xl border px-2 py-2 text-xs transition ${
-                  frame === id ? 'border-terra-400 bg-terra-500/10 text-terra-600' : 'border-cream-300 bg-white text-ink-700'
+                className={`flex flex-col items-center gap-1 rounded-2xl border px-1.5 py-2 text-[11px] font-medium transition ${
+                  frame === id
+                    ? 'border-terra-500 bg-terra-500/10 text-terra-600'
+                    : 'border-cream-300 bg-white text-ink-700 hover:border-gold-400'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -88,6 +94,7 @@ export default function PhotoPanel({ userId, boardId, onPick, target, frame, set
             onChange={(e) => handleFiles(e.target.files)}
           />
           <button
+            type="button"
             disabled={uploading > 0}
             onClick={() => fileRef.current?.click()}
             onDragOver={(e) => e.preventDefault()}
@@ -95,18 +102,18 @@ export default function PhotoPanel({ userId, boardId, onPick, target, frame, set
               e.preventDefault()
               handleFiles(e.dataTransfer.files)
             }}
-            className="flex w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-cream-400 bg-white/70 px-4 py-8 text-center transition hover:border-terra-400 hover:bg-white"
+            className="flex w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-gold-400/80 bg-white/75 px-4 py-8 text-center transition hover:border-terra-400 hover:bg-white"
           >
             {uploading > 0 ? (
               <>
                 <Loader2 className="h-7 w-7 animate-spin text-terra-500" />
-                <span className="text-sm font-medium">Sıkıştırılıp yükleniyor… ({uploading})</span>
+                <span className="text-sm font-medium">WebP olarak sıkıştırılıp ekleniyor… ({uploading})</span>
               </>
             ) : (
               <>
                 <Upload className="h-7 w-7 text-terra-500" />
-                <span className="text-sm font-medium">Fotoğraf seç veya sürükle</span>
-                <span className="text-xs text-ink-500">JPG, PNG, WebP · otomatik olarak WebP’ye sıkıştırılır</span>
+                <span className="text-sm font-semibold">Fotoğrafları seç veya sürükle</span>
+                <span className="text-xs text-ink-500">Sınırsız çoklu seçim · otomatik WebP sıkıştırma</span>
               </>
             )}
           </button>
@@ -153,7 +160,7 @@ function UnsplashSearch({ onPick }) {
 
   if (!isUnsplashConfigured) {
     return (
-      <div className="rounded-2xl bg-cream-200 p-4 text-sm text-ink-700">
+      <div className="rounded-2xl bg-cream-200/80 p-4 text-xs leading-relaxed text-ink-700">
         Unsplash araması için <code className="rounded bg-white px-1">.env</code> dosyasına{' '}
         <code className="rounded bg-white px-1">VITE_UNSPLASH_ACCESS_KEY</code> ekleyin.
       </div>
@@ -169,7 +176,7 @@ function UnsplashSearch({ onPick }) {
       source: 'unsplash',
       credit: { author: p.author, url: p.authorUrl },
     })
-    toast.success('Fotoğraf eklendi')
+    toast.success('Fotoğraf tuvale eklendi')
   }
 
   return (
@@ -183,27 +190,31 @@ function UnsplashSearch({ onPick }) {
       >
         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
         <input
-          className="input pl-11 pr-20"
-          placeholder="Ör. İspanya, kahve, koşu…"
+          className="input pl-10 pr-16 text-xs"
+          placeholder="Ör. Barselona, matcha, kitap…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           enterKeyHint="search"
         />
-        <button type="submit" className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-ink-900 px-3 py-1.5 text-xs font-medium text-white">
+        <button
+          type="submit"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-ink-900 px-3 py-1.5 text-xs font-medium text-white"
+        >
           Ara
         </button>
       </form>
 
       {!submitted && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {SUGGESTIONS.map((s) => (
             <button
+              type="button"
               key={s}
               onClick={() => {
                 setQuery(s)
                 run(s)
               }}
-              className="rounded-full border border-cream-300 bg-white px-3 py-1 text-xs text-ink-700 hover:border-terra-400"
+              className="rounded-full border border-cream-300 bg-white px-2.5 py-1 text-xs text-ink-700 hover:border-gold-400"
             >
               {s}
             </button>
@@ -211,10 +222,10 @@ function UnsplashSearch({ onPick }) {
         </div>
       )}
 
-      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
 
       {submitted && !loading && results.length === 0 && !error && (
-        <div className="flex flex-col items-center gap-2 py-6 text-sm text-ink-500">
+        <div className="flex flex-col items-center gap-2 py-6 text-xs text-ink-500">
           <ImageOff className="h-6 w-6" /> “{submitted}” için sonuç bulunamadı.
         </div>
       )}
@@ -222,6 +233,7 @@ function UnsplashSearch({ onPick }) {
       <div className="grid grid-cols-3 gap-2 lg:grid-cols-2">
         {results.map((p) => (
           <button
+            type="button"
             key={p.id}
             onClick={() => pick(p)}
             className="group relative aspect-[3/4] overflow-hidden rounded-xl"
@@ -243,7 +255,7 @@ function UnsplashSearch({ onPick }) {
       )}
 
       {!loading && results.length > 0 && page < totalPages && (
-        <button className="btn-ghost w-full" onClick={() => run(submitted, page + 1)}>
+        <button type="button" className="btn-ghost w-full text-xs" onClick={() => run(submitted, page + 1)}>
           Daha fazla göster
         </button>
       )}

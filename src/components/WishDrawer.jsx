@@ -1,9 +1,33 @@
 import { useState } from 'react'
-import { X, Plus, Trash2, Loader2, Check, ListChecks } from 'lucide-react'
+import {
+  X, Plus, Trash2, Loader2, Check, ListChecks, SlidersHorizontal, Layers,
+  ArrowUpToLine, ArrowDownToLine, ChevronUp, ChevronDown, RotateCcw, RotateCw,
+  Copy, Replace, ImagePlus, Type, Sticker, AlignLeft, AlignCenter, AlignRight,
+  Sparkles, RectangleVertical, RectangleHorizontal, PanelRightOpen,
+} from 'lucide-react'
+import { FONTS, TEXT_COLORS } from '../lib/constants'
 
-const IDEAS = ['İspanya’ya gitmek', 'İlk stajıma başlamak', 'Her gün 10 sayfa kitap okumak', 'Yarı maraton koşmak', 'Yeni bir dil öğrenmek']
+const IDEAS = [
+  'İspanya’ya seyahat etmek',
+  'İlk stajıma / hayalimdeki işe başlamak',
+  'Kendi rutinimi & sabah ritüelimi kurmak',
+  'Her ay en az 2 kitap bitirmek',
+  'Haftada 3 gün pilates / yürüyüş',
+  'Yeni bir dilde akıcı konuşmak',
+]
 
-function WishList({ wishes, onAdd, onRemove, onToggle, readOnly }) {
+const FRAME_STYLES = [
+  { id: 'polaroid', label: 'Polaroid' },
+  { id: 'taped', label: 'Bantlı' },
+  { id: 'plain', label: 'İnce Beyaz' },
+  { id: 'none', label: 'Çerçevesiz' },
+]
+
+/* ------------------------------------------------------------------ */
+/*  Dilek Listesi Sekmesi                                              */
+/* ------------------------------------------------------------------ */
+
+function WishListTab({ wishes, onAdd, onRemove, onToggle, readOnly }) {
   const [text, setText] = useState('')
   const [adding, setAdding] = useState(false)
   const [busyId, setBusyId] = useState(null)
@@ -12,19 +36,25 @@ function WishList({ wishes, onAdd, onRemove, onToggle, readOnly }) {
     const v = value.trim()
     if (!v || adding) return
     setAdding(true)
-    const ok = await onAdd(v)
-    setAdding(false)
-    if (ok) setText('')
+    try {
+      const ok = await onAdd(v)
+      if (ok && value === text) setText('')
+    } finally {
+      setAdding(false)
+    }
   }
 
   const remove = async (id) => {
     setBusyId(id)
-    await onRemove(id)
-    setBusyId(null)
+    try {
+      await onRemove(id)
+    } finally {
+      setBusyId(null)
+    }
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       {!readOnly && (
         <form
           onSubmit={(e) => {
@@ -35,34 +65,40 @@ function WishList({ wishes, onAdd, onRemove, onToggle, readOnly }) {
         >
           <input
             className="input flex-1"
-            placeholder="Yeni bir dilek yaz…"
+            placeholder="2027 için bir dilek yaz…"
             value={text}
             maxLength={200}
             onChange={(e) => setText(e.target.value)}
             enterKeyHint="done"
           />
-          <button type="submit" disabled={!text.trim() || adding} className="btn-accent h-11 w-11 shrink-0 rounded-2xl px-0" aria-label="Dilek ekle">
+          <button
+            type="submit"
+            disabled={!text.trim() || adding}
+            className="btn-accent h-10 w-10 shrink-0 rounded-2xl px-0"
+            aria-label="Dilek ekle"
+          >
             {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-5 w-5" />}
           </button>
         </form>
       )}
 
-      <div className="no-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto pb-4">
+      <div className="no-scrollbar mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto pb-4">
         {wishes.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-cream-300 bg-white/50 p-5 text-center">
-            <ListChecks className="mx-auto h-7 w-7 text-terra-400" />
-            <p className="mt-2 text-sm font-medium">Henüz dilek yok</p>
+          <div className="rounded-3xl border border-dashed border-cream-300 bg-white/60 p-5 text-center">
+            <Sparkles className="mx-auto h-6 w-6 text-gold-500" />
+            <p className="mt-2 font-serif text-lg font-semibold">Henüz dilek eklenmedi</p>
             {!readOnly && (
               <>
-                <p className="mt-1 text-xs text-ink-500">İlham mı lazım? Birine dokun:</p>
+                <p className="mt-1 text-xs text-ink-500">İlham için birine dokunup hemen ekleyebilirsin:</p>
                 <div className="mt-3 flex flex-wrap justify-center gap-1.5">
                   {IDEAS.map((idea) => (
                     <button
+                      type="button"
                       key={idea}
                       onClick={() => submit(idea)}
-                      className="rounded-full border border-cream-300 bg-white px-2.5 py-1 text-xs text-ink-700 hover:border-terra-400"
+                      className="rounded-full border border-cream-300 bg-white px-2.5 py-1 text-xs text-ink-700 transition hover:border-gold-400 hover:bg-gold-100/40"
                     >
-                      {idea}
+                      + {idea}
                     </button>
                   ))}
                 </div>
@@ -74,27 +110,37 @@ function WishList({ wishes, onAdd, onRemove, onToggle, readOnly }) {
         {wishes.map((w, i) => (
           <div
             key={w.id}
-            className="group flex items-start gap-3 rounded-2xl border border-cream-200 bg-white px-3 py-3 shadow-[0_1px_0_rgba(0,0,0,0.02)]"
+            className="group flex items-start gap-2.5 rounded-2xl border border-cream-200 bg-white/90 px-3 py-2.5 shadow-[0_2px_8px_-4px_rgba(40,30,28,0.08)] transition hover:border-cream-300"
           >
-            {readOnly && onToggle ? (
+            {onToggle ? (
               <button
+                type="button"
                 onClick={() => onToggle(w.id, !w.is_completed)}
                 className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-                  w.is_completed ? 'border-sage-500 bg-sage-500 text-white' : 'border-cream-400'
+                  w.is_completed
+                    ? 'border-sage-500 bg-sage-500 text-white'
+                    : 'border-cream-400 bg-white hover:border-sage-400'
                 }`}
-                aria-label="Tamamlandı olarak işaretle"
+                aria-label="Tamamlandı işaretle"
               >
                 {w.is_completed && <Check className="h-3.5 w-3.5" />}
               </button>
             ) : (
               <span className="mt-0.5 font-hand text-lg leading-none text-terra-500">{i + 1}.</span>
             )}
-            <p className={`flex-1 break-words text-sm leading-relaxed ${w.is_completed ? 'text-ink-300 line-through' : 'text-ink-900'}`}>{w.content}</p>
+            <p
+              className={`flex-1 break-words text-sm leading-relaxed ${
+                w.is_completed ? 'text-ink-300 line-through' : 'text-ink-900'
+              }`}
+            >
+              {w.content}
+            </p>
             {!readOnly && (
               <button
+                type="button"
                 onClick={() => remove(w.id)}
                 disabled={busyId === w.id}
-                className="shrink-0 rounded-full p-1 text-ink-300 transition hover:bg-red-50 hover:text-red-500 lg:opacity-0 lg:group-hover:opacity-100"
+                className="shrink-0 rounded-full p-1.5 text-ink-300 transition hover:bg-red-50 hover:text-red-500"
                 aria-label="Dileği sil"
               >
                 {busyId === w.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
@@ -107,48 +153,676 @@ function WishList({ wishes, onAdd, onRemove, onToggle, readOnly }) {
   )
 }
 
-/**
- * Masaüstünde editörün sağında açılır/kapanır panel, mobilde tam ekran çekmece.
- */
-export default function WishDrawer({ open, onClose, wishes, onAdd, onRemove, onToggle, readOnly = false }) {
-  const header = (
-    <div className="mb-4 flex items-start justify-between">
-      <div>
-        <h2 className="font-serif text-xl font-semibold">2027 Dileklerim</h2>
-        <p className="text-xs text-ink-500">
-          {readOnly ? 'Bir yıl önce dilediklerin. Gerçekleşenleri işaretle!' : `${wishes.length} dilek · kilitlenince gizlenecek`}
-        </p>
+/* ------------------------------------------------------------------ */
+/*  Seçili Öğe Özellikleri (Inspector) Sekmesi                         */
+/* ------------------------------------------------------------------ */
+
+function PropertiesTab({
+  selected,
+  orientation,
+  onChangeOrientation,
+  onUpdateItem,
+  onScaleItem,
+  onRotateItem,
+  onMoveLayer,
+  onDuplicate,
+  onDelete,
+  onReplacePhoto,
+  onOpenTool,
+  itemCount,
+}) {
+  if (!selected) {
+    return (
+      <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
+        <div className="rounded-3xl border border-cream-200 bg-white/80 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Tuval Yönü</p>
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            {[
+              { id: 'portrait', label: 'Dikey (3:4)', icon: RectangleVertical },
+              { id: 'landscape', label: 'Yatay (4:3)', icon: RectangleHorizontal },
+            ].map(({ id, label, icon: Icon }) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() => onChangeOrientation(id)}
+                className={`flex items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-xs font-semibold transition ${
+                  orientation === id
+                    ? 'border-terra-500 bg-terra-500/10 text-terra-600'
+                    : 'border-cream-300 bg-white text-ink-700 hover:border-gold-400'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-ink-500">
+            Tuvalde şu an <strong className="text-ink-900">{itemCount}</strong> öğe var. Sınırsız fotoğraf, not ve sticker ekleyebilirsin.
+          </p>
+        </div>
+
+        <div className="rounded-3xl border border-dashed border-cream-300 bg-white/55 p-5 text-center">
+          <SlidersHorizontal className="mx-auto h-6 w-6 text-gold-500" />
+          <p className="mt-2 font-serif text-lg font-semibold">Öğe seçilmedi</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-500">
+            Boyut, açı, çerçeve, gölge veya katman ayarlarını düzenlemek için tuvaldeki bir öğeye dokun.
+          </p>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenTool('photo')}
+              className="flex flex-col items-center gap-1 rounded-2xl border border-cream-300 bg-white py-2.5 text-xs font-medium text-ink-700 transition hover:border-terra-400"
+            >
+              <ImagePlus className="h-4 w-4 text-terra-500" /> Fotoğraf
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenTool('text')}
+              className="flex flex-col items-center gap-1 rounded-2xl border border-cream-300 bg-white py-2.5 text-xs font-medium text-ink-700 transition hover:border-terra-400"
+            >
+              <Type className="h-4 w-4 text-terra-500" /> Yazı
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenTool('sticker')}
+              className="flex flex-col items-center gap-1 rounded-2xl border border-cream-300 bg-white py-2.5 text-xs font-medium text-ink-700 transition hover:border-terra-400"
+            >
+              <Sticker className="h-4 w-4 text-terra-500" /> Sticker
+            </button>
+          </div>
+        </div>
       </div>
-      <button onClick={onClose} className="icon-btn -mr-2 -mt-1" aria-label="Kapat">
-        <X className="h-5 w-5" />
-      </button>
+    )
+  }
+
+  const typeLabel =
+    selected.type === 'image'
+      ? 'Fotoğraf'
+      : selected.type === 'text'
+        ? 'Yazı / Not'
+        : selected.type === 'sticker'
+          ? 'Sticker'
+          : 'Fotoğraf Çerçevesi'
+
+  const rot = Math.round(selected.rotation || 0)
+  const normalizedRot = ((rot + 180) % 360 + 360) % 360 - 180
+
+  return (
+    <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
+      {/* Üst aksiyonlar */}
+      <div className="rounded-3xl border border-cream-200 bg-white/90 p-3.5">
+        <div className="flex items-center justify-between">
+          <span className="rounded-full bg-gold-100 px-2.5 py-0.5 text-xs font-semibold text-plum-800">
+            {typeLabel}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onDuplicate}
+              className="icon-btn h-8 w-8"
+              title="Çoğalt"
+              aria-label="Çoğalt"
+            >
+              <Copy className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onDelete}
+              className="icon-btn h-8 w-8 text-red-600 hover:bg-red-50"
+              title="Sil"
+              aria-label="Sil"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Katman sıralaması */}
+        <p className="mt-3 text-[11px] font-medium text-ink-500">Katman Sırası</p>
+        <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+          <button
+            type="button"
+            onClick={() => onMoveLayer('front')}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
+          >
+            <ArrowUpToLine className="h-3.5 w-3.5" /> En Öne
+          </button>
+          <button
+            type="button"
+            onClick={() => onMoveLayer('up')}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
+          >
+            <ChevronUp className="h-3.5 w-3.5" /> Bir Öne
+          </button>
+          <button
+            type="button"
+            onClick={() => onMoveLayer('down')}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
+          >
+            <ChevronDown className="h-3.5 w-3.5" /> Bir Arkaya
+          </button>
+          <button
+            type="button"
+            onClick={() => onMoveLayer('back')}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
+          >
+            <ArrowDownToLine className="h-3.5 w-3.5" /> En Arkaya
+          </button>
+        </div>
+      </div>
+
+      {/* Boyut & Döndürme */}
+      <div className="space-y-3.5 rounded-3xl border border-cream-200 bg-white/90 p-3.5">
+        <div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-ink-700">Boyut</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onScaleItem(0.9)}
+                className="rounded-lg border border-cream-300 bg-cream-50 px-2 py-0.5 text-xs font-semibold hover:bg-cream-200"
+              >
+                −10%
+              </button>
+              <button
+                type="button"
+                onClick={() => onScaleItem(1.1)}
+                className="rounded-lg border border-cream-300 bg-cream-50 px-2 py-0.5 text-xs font-semibold hover:bg-cream-200"
+              >
+                +10%
+              </button>
+            </div>
+          </div>
+          {selected.type === 'text' ? (
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                type="range"
+                min={14}
+                max={180}
+                value={selected.fontSize || 48}
+                onChange={(e) => onUpdateItem(selected.id, { fontSize: Number(e.target.value) })}
+                className="flex-1 accent-terra-500"
+              />
+              <span className="w-10 text-right text-xs tabular-nums text-ink-500">{selected.fontSize}px</span>
+            </div>
+          ) : (
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                type="range"
+                min={40}
+                max={900}
+                value={Math.round(selected.width || 200)}
+                onChange={(e) => {
+                  const nextW = Number(e.target.value)
+                  const ratio = (selected.height || 200) / Math.max(1, selected.width || 200)
+                  onUpdateItem(selected.id, { width: nextW, height: Math.max(28, Math.round(nextW * ratio)) })
+                }}
+                className="flex-1 accent-terra-500"
+              />
+              <span className="w-12 text-right text-xs tabular-nums text-ink-500">{Math.round(selected.width)}px</span>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-ink-700">Döndürme</span>
+            <span className="tabular-nums text-ink-500">{normalizedRot}°</span>
+          </div>
+          <input
+            type="range"
+            min={-180}
+            max={180}
+            value={normalizedRot}
+            onChange={(e) => onUpdateItem(selected.id, { rotation: Number(e.target.value) })}
+            className="mt-1.5 w-full accent-terra-500"
+          />
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onRotateItem(-15)}
+              className="flex items-center justify-center gap-1 rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs text-ink-700 hover:border-gold-400"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> -15°
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateItem(selected.id, { rotation: 0 })}
+              className="rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs font-medium text-ink-700 hover:border-gold-400"
+            >
+              0° Sıfırla
+            </button>
+            <button
+              type="button"
+              onClick={() => onRotateItem(15)}
+              className="flex items-center justify-center gap-1 rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs text-ink-700 hover:border-gold-400"
+            >
+              <RotateCw className="h-3.5 w-3.5" /> +15°
+            </button>
+          </div>
+        </div>
+
+        {/* Gölge kontrolü */}
+        {selected.type !== 'slot' && (
+          <label className="flex cursor-pointer items-center justify-between border-t border-cream-200 pt-3 text-xs">
+            <span className="font-medium text-ink-700">Yumuşak Gölge</span>
+            <input
+              type="checkbox"
+              checked={selected.type === 'image' ? selected.shadow !== false : Boolean(selected.shadow)}
+              onChange={(e) => onUpdateItem(selected.id, { shadow: e.target.checked })}
+              className="h-4 w-4 accent-terra-500"
+            />
+          </label>
+        )}
+      </div>
+
+      {/* Görsel / Çerçeve Özel Kontrolleri */}
+      {(selected.type === 'image' || selected.type === 'slot') && (
+        <div className="space-y-3 rounded-3xl border border-cream-200 bg-white/90 p-3.5">
+          <button type="button" onClick={onReplacePhoto} className="btn-ghost w-full py-2 text-xs">
+            {selected.type === 'slot' ? (
+              <>
+                <ImagePlus className="h-4 w-4 text-terra-500" /> Çerçeveye Fotoğraf Seç
+              </>
+            ) : (
+              <>
+                <Replace className="h-4 w-4 text-terra-500" /> Fotoğrafı Değiştir
+              </>
+            )}
+          </button>
+
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-ink-700">Çerçeve Stili</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {FRAME_STYLES.map((f) => (
+                <button
+                  type="button"
+                  key={f.id}
+                  onClick={() => onUpdateItem(selected.id, { frame: f.id })}
+                  className={`rounded-xl border px-2.5 py-2 text-xs font-medium transition ${
+                    (selected.frame || 'polaroid') === f.id
+                      ? 'border-terra-500 bg-terra-500/10 text-terra-600'
+                      : 'border-cream-200 bg-cream-50 text-ink-700 hover:border-gold-400'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {selected.type === 'image' && (selected.frame || 'polaroid') === 'polaroid' && (
+            <div>
+              <p className="mb-1 text-xs font-medium text-ink-700">Polaroid El Yazısı Notu</p>
+              <input
+                type="text"
+                maxLength={40}
+                placeholder="Ör. Barselona ’27 ♡"
+                value={selected.caption || ''}
+                onChange={(e) => onUpdateItem(selected.id, { caption: e.target.value })}
+                className="input py-2 text-xs"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Yazı Özel Kontrolleri */}
+      {selected.type === 'text' && (
+        <div className="space-y-3 rounded-3xl border border-cream-200 bg-white/90 p-3.5">
+          <div>
+            <p className="mb-1 text-xs font-medium text-ink-700">Metin</p>
+            <textarea
+              className="input min-h-[72px] resize-none text-xs"
+              maxLength={300}
+              value={selected.text}
+              onChange={(e) => onUpdateItem(selected.id, { text: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-ink-700">Yazı Tipi</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {FONTS.map((f) => (
+                <button
+                  type="button"
+                  key={f.id}
+                  onClick={() => onUpdateItem(selected.id, { fontFamily: f.id })}
+                  className={`truncate rounded-xl border px-2 py-1.5 text-sm transition ${
+                    selected.fontFamily === f.id
+                      ? 'border-terra-500 bg-terra-500/10'
+                      : 'border-cream-200 bg-cream-50 hover:border-gold-400'
+                  }`}
+                  style={{ fontFamily: f.id }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-ink-700">Renk</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {TEXT_COLORS.map((c) => (
+                <button
+                  type="button"
+                  key={c}
+                  onClick={() => onUpdateItem(selected.id, { fill: c })}
+                  className={`h-7 w-7 rounded-full border-2 transition ${
+                    selected.fill === c ? 'scale-110 border-terra-500' : 'border-white shadow-softer'
+                  }`}
+                  style={{ background: c }}
+                  aria-label={`Renk ${c}`}
+                />
+              ))}
+              <label className="relative h-7 w-7 cursor-pointer overflow-hidden rounded-full border-2 border-white bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)] shadow-softer">
+                <input
+                  type="color"
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                  value={selected.fill || '#281e1c'}
+                  onChange={(e) => onUpdateItem(selected.id, { fill: e.target.value })}
+                  aria-label="Özel renk"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div className="flex gap-1.5">
+            {[
+              ['left', AlignLeft],
+              ['center', AlignCenter],
+              ['right', AlignRight],
+            ].map(([a, Icon]) => (
+              <button
+                type="button"
+                key={a}
+                onClick={() => onUpdateItem(selected.id, { align: a })}
+                className={`icon-btn h-8 w-8 border ${
+                  (selected.align || 'center') === a
+                    ? 'border-terra-500 bg-terra-500/10'
+                    : 'border-cream-200 bg-cream-50'
+                }`}
+                aria-label={`Hizala ${a}`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Katmanlar (Layers) Sekmesi                                         */
+/* ------------------------------------------------------------------ */
+
+function LayersTab({ items, selectedId, onSelect, onMoveItemById, onDeleteById }) {
+  // Üstteki katman listede en üstte görünsün
+  const reversed = [...items].reverse()
+
+  return (
+    <div className="no-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto pb-4">
+      {reversed.length === 0 ? (
+        <p className="py-8 text-center text-xs text-ink-500">Tuvalde henüz öğe yok.</p>
+      ) : (
+        reversed.map((it) => {
+          const active = it.id === selectedId
+          const title =
+            it.type === 'text'
+              ? it.text || 'Boş yazı'
+              : it.type === 'image'
+                ? it.caption || 'Fotoğraf'
+                : it.type === 'sticker'
+                  ? `Sticker (${it.stickerId || 'özel'})`
+                  : 'Boş Çerçeve'
+
+          return (
+            <div
+              key={it.id}
+              onClick={() => onSelect(it.id)}
+              className={`flex cursor-pointer items-center gap-2.5 rounded-2xl border px-3 py-2 text-xs transition ${
+                active
+                  ? 'border-terra-500 bg-terra-500/10 font-semibold text-ink-900'
+                  : 'border-cream-200 bg-white/85 text-ink-700 hover:border-gold-400'
+              }`}
+            >
+              {it.type === 'image' || it.type === 'sticker' ? (
+                <img src={it.src} alt="" className="h-8 w-8 shrink-0 rounded-lg bg-cream-100 object-cover" />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cream-100 text-terra-500">
+                  {it.type === 'text' ? <Type className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
+                </span>
+              )}
+              <span className="flex-1 truncate">{title}</span>
+              <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => onMoveItemById(it.id, 'up')}
+                  className="rounded-lg p-1 text-ink-500 hover:bg-cream-200"
+                  title="Bir öne al"
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onMoveItemById(it.id, 'down')}
+                  className="rounded-lg p-1 text-ink-500 hover:bg-cream-200"
+                  title="Bir arkaya al"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteById(it.id)}
+                  className="rounded-lg p-1 text-ink-300 hover:bg-red-50 hover:text-red-500"
+                  title="Sil"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )
+        })
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  Ana Sağ Panel Bileşeni (Masaüstü Sidebar + Mobil Çekmece)          */
+/* ------------------------------------------------------------------ */
+
+export default function WishDrawer({
+  open,
+  onOpen,
+  onClose,
+  activeTab = 'wishes',
+  onTabChange,
+  wishes,
+  onAdd,
+  onRemove,
+  onToggle,
+  readOnly = false,
+  items = [],
+  selected = null,
+  selectedId = null,
+  onSelect,
+  orientation = 'portrait',
+  onChangeOrientation,
+  onUpdateItem,
+  onScaleItem,
+  onRotateItem,
+  onMoveLayer,
+  onMoveItemById,
+  onDuplicate,
+  onDelete,
+  onDeleteById,
+  onReplacePhoto,
+  onOpenTool,
+}) {
+  const tab = readOnly ? 'wishes' : activeTab
+
+  const tabs = readOnly
+    ? [{ id: 'wishes', label: `Dilekler (${wishes.length})`, icon: ListChecks }]
+    : [
+        { id: 'props', label: 'Özellikler', icon: SlidersHorizontal },
+        { id: 'layers', label: `Katman (${items.length})`, icon: Layers },
+        { id: 'wishes', label: `Dilek (${wishes.length})`, icon: ListChecks },
+      ]
+
+  const content = (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div>
+          <h2 className="font-serif text-xl font-semibold leading-tight text-ink-900">
+            {tab === 'props' ? 'Öğe & Tuval' : tab === 'layers' ? 'Katmanlar' : '2027 Dileklerim'}
+          </h2>
+          <p className="text-[11px] text-ink-500">
+            {tab === 'wishes'
+              ? readOnly
+                ? 'Bir yıl önce dilediklerin · gerçekleşenleri işaretle'
+                : `${wishes.length} dilek · kilitlenince mühürlenecek`
+              : tab === 'layers'
+                ? 'Seçmek ve sıralamak için katmanlara dokun'
+                : selected
+                  ? 'Seçili öğeyi özelleştir'
+                  : 'Tuval yönü ve hızlı araçlar'}
+          </p>
+        </div>
+        <button type="button" onClick={onClose} className="icon-btn -mr-1.5 shrink-0" aria-label="Paneli kapat">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {!readOnly && (
+        <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-cream-200/80 p-1 text-xs font-medium">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              type="button"
+              key={id}
+              onClick={() => onTabChange?.(id)}
+              className={`flex items-center justify-center gap-1 rounded-xl py-2 transition ${
+                tab === id ? 'bg-white text-ink-900 shadow-softer' : 'text-ink-500 hover:text-ink-900'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'wishes' && (
+        <WishListTab
+          wishes={wishes}
+          onAdd={onAdd}
+          onRemove={onRemove}
+          onToggle={onToggle}
+          readOnly={readOnly}
+        />
+      )}
+
+      {tab === 'props' && !readOnly && (
+        <PropertiesTab
+          selected={selected}
+          orientation={orientation}
+          onChangeOrientation={onChangeOrientation}
+          onUpdateItem={onUpdateItem}
+          onScaleItem={onScaleItem}
+          onRotateItem={onRotateItem}
+          onMoveLayer={onMoveLayer}
+          onDuplicate={onDuplicate}
+          onDelete={onDelete}
+          onReplacePhoto={onReplacePhoto}
+          onOpenTool={onOpenTool}
+          itemCount={items.length}
+        />
+      )}
+
+      {tab === 'layers' && !readOnly && (
+        <LayersTab
+          items={items}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          onMoveItemById={onMoveItemById}
+          onDeleteById={onDeleteById}
+        />
+      )}
     </div>
   )
 
   return (
     <>
-      {/* Masaüstü: satır içi panel */}
-      <aside
-        className={`hidden shrink-0 border-l border-cream-200 bg-cream-50/80 transition-[width] duration-300 lg:block ${
-          open ? 'w-[340px]' : 'w-0 overflow-hidden border-l-0'
-        }`}
-      >
-        <div className="flex h-full w-[340px] flex-col p-5">
-          {header}
-          <WishList wishes={wishes} onAdd={onAdd} onRemove={onRemove} onToggle={onToggle} readOnly={readOnly} />
-        </div>
-      </aside>
+      {/* Masaüstü: kapalıyken sağ kenarda ince hızlı açma şeridi */}
+      {!open && (
+        <aside className="hidden shrink-0 flex-col items-center gap-2 border-l border-cream-200 bg-cream-50/90 px-1.5 py-4 lg:flex">
+          <button
+            type="button"
+            onClick={() => {
+              onTabChange?.('props')
+              onOpen?.()
+            }}
+            className="icon-btn"
+            title="Özellikler panelini aç"
+          >
+            <PanelRightOpen className="h-4 w-4" />
+          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                onTabChange?.('layers')
+                onOpen?.()
+              }}
+              className="icon-btn"
+              title="Katmanlar"
+            >
+              <Layers className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              onTabChange?.('wishes')
+              onOpen?.()
+            }}
+            className="icon-btn relative"
+            title="2027 Dilek Listesi"
+          >
+            <ListChecks className="h-4 w-4" />
+            {wishes.length > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-terra-500 px-1 text-[10px] font-bold text-white">
+                {wishes.length}
+              </span>
+            )}
+          </button>
+        </aside>
+      )}
 
-      {/* Mobil: çekmece */}
+      {/* Masaüstü: açık sağ kenar çubuğu */}
+      {open && (
+        <aside className="z-20 hidden h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-cream-200 bg-cream-50/95 p-4 backdrop-blur-md lg:flex">
+          {content}
+        </aside>
+      )}
+
+      {/* Mobil & Tablet: sağdan kayan çekmece */}
       <div className={`fixed inset-0 z-40 lg:hidden ${open ? '' : 'pointer-events-none'}`}>
-        <div className={`absolute inset-0 bg-ink-900/40 transition-opacity ${open ? 'opacity-100' : 'opacity-0'}`} onClick={onClose} />
         <div
-          className={`absolute inset-y-0 right-0 flex w-[88%] max-w-sm flex-col bg-cream-50 p-5 pt-[max(1.25rem,env(safe-area-inset-top))] shadow-soft transition-transform duration-300 ${
+          className={`absolute inset-0 bg-ink-900/40 backdrop-blur-[2px] transition-opacity ${
+            open ? 'opacity-100' : 'opacity-0'
+          }`}
+          onClick={onClose}
+        />
+        <div
+          className={`absolute inset-y-0 right-0 flex w-[90%] max-w-sm flex-col bg-cream-50 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-soft transition-transform duration-300 ${
             open ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
-          {header}
-          <WishList wishes={wishes} onAdd={onAdd} onRemove={onRemove} onToggle={onToggle} readOnly={readOnly} />
+          {content}
         </div>
       </div>
     </>

@@ -2,10 +2,10 @@ import { Plus, AlignLeft, AlignCenter, AlignRight } from 'lucide-react'
 import { FONTS, TEXT_COLORS } from '../../lib/constants'
 
 const PRESETS = [
-  { label: 'Başlık', text: 'Benim 2027’m', fontFamily: 'Playfair Display', fontSize: 72, fill: '#2f2620' },
-  { label: 'El yazısı not', text: 'kendine iyi bak ♡', fontFamily: 'Caveat', fontSize: 60, fill: '#b23a48' },
-  { label: 'Etiket', text: 'YENİ BAŞLANGIÇLAR', fontFamily: 'Bebas Neue', fontSize: 64, fill: '#3d5a80' },
-  { label: 'Daktilo', text: 'Bir yıl sonra açılacak…', fontFamily: 'Courier Prime', fontSize: 34, fill: '#54463b' },
+  { label: 'Editorial Başlık', text: 'Benim 2027’m ✦', fontFamily: 'Cormorant Garamond', fontSize: 68, fill: '#281e1c' },
+  { label: 'El Yazısı Not', text: 'kendime iyi bak ♡', fontFamily: 'Caveat', fontSize: 58, fill: '#593849' },
+  { label: 'Scrapbook İmzası', text: 'romanticize your life', fontFamily: 'Reenie Beanie', fontSize: 62, fill: '#a8583e' },
+  { label: 'Daktilo Mühür', text: '31.12.2027’de açılacak…', fontFamily: 'Courier Prime', fontSize: 32, fill: '#4c3b37' },
 ]
 
 export default function TextPanel({ selected, onAdd, onUpdate }) {

@@ -1,8 +1,8 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Stage, Layer, Rect, Group, Image as KImage, Text, Line, Transformer, Circle } from 'react-konva'
 import useImage from '../../hooks/useImage'
-import { BOARD_WIDTH, BOARD_HEIGHT } from '../../lib/constants'
-import { getBackgroundPattern, hasNotebookMargin } from '../../lib/backgrounds'
+import { getBoardSize } from '../../lib/constants'
+import { getBackgroundPattern, hasNotebookMargin, renderCustomBackgroundCanvas } from '../../lib/backgrounds'
 
 const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
@@ -16,17 +16,28 @@ function coverCrop(img, w, h) {
   return { x: (img.width - cw) / 2, y: (img.height - ch) / 2, width: cw, height: ch }
 }
 
-function useCommonHandlers(item, { readOnly, onSelect, onChange }) {
+function useCommonHandlers(item, { readOnly, onSelect, onChange, registerNode }) {
+  const refCb = useCallback(
+    (node) => {
+      registerNode(item.id, node)
+    },
+    [item.id, registerNode],
+  )
+
   return {
+    ref: refCb,
     id: item.id,
     name: 'item',
     x: item.x,
     y: item.y,
     rotation: item.rotation || 0,
     draggable: !readOnly,
+    onClick: () => !readOnly && onSelect(item.id),
+    onTap: () => !readOnly && onSelect(item.id),
     onMouseDown: () => !readOnly && onSelect(item.id),
     onTouchStart: () => !readOnly && onSelect(item.id),
-    onDragEnd: (e) => onChange(item.id, { x: e.target.x(), y: e.target.y() }),
+    onDragStart: () => !readOnly && onSelect(item.id),
+    onDragEnd: (e) => onChange(item.id, { x: Math.round(e.target.x()), y: Math.round(e.target.y()) }),
     onMouseEnter: (e) => {
       if (!readOnly) e.target.getStage().container().style.cursor = 'move'
     },
@@ -42,10 +53,15 @@ function bakeTransform(node, item, onChange, { text = false } = {}) {
   const sy = node.scaleY()
   node.scaleX(1)
   node.scaleY(1)
-  const width = Math.max(30, item.width * sx)
-  const patch = { x: node.x(), y: node.y(), rotation: node.rotation(), width }
+  const width = Math.max(28, Math.round(item.width * sx))
+  const patch = {
+    x: Math.round(node.x()),
+    y: Math.round(node.y()),
+    rotation: Math.round(node.rotation()),
+    width,
+  }
   if (text) patch.fontSize = Math.max(10, Math.round(item.fontSize * sy))
-  else patch.height = Math.max(30, item.height * sy)
+  else patch.height = Math.max(28, Math.round(item.height * sy))
   onChange(item.id, patch)
 }
 
@@ -53,11 +69,15 @@ function bakeTransform(node, item, onChange, { text = false } = {}) {
 
 function ImageItem({ item, ...ctx }) {
   const [img, status] = useImage(item.src)
+  const [tapeImg] = useImage('/stickers/washi-gold.svg')
   const common = useCommonHandlers(item, ctx)
-  const { width: w, height: h, frame } = item
+  const { width: w, height: h, frame = 'polaroid' } = item
+  const hasShadow = item.shadow !== false
 
-  const pad = frame === 'polaroid' ? 16 : frame === 'plain' ? 8 : 0
-  const bottom = frame === 'polaroid' ? 64 : pad
+  const isPolaroid = frame === 'polaroid'
+  const isPlain = frame === 'plain' || frame === 'taped'
+  const pad = isPolaroid ? Math.max(8, Math.min(16, Math.round(w * 0.05))) : isPlain ? Math.max(5, Math.min(10, Math.round(w * 0.035))) : 0
+  const bottom = isPolaroid ? Math.max(28, Math.min(62, Math.round(h * 0.17))) : pad
   const iw = Math.max(1, w - pad * 2)
   const ih = Math.max(1, h - pad - bottom)
 
@@ -68,17 +88,18 @@ function ImageItem({ item, ...ctx }) {
       height={h}
       offsetX={w / 2}
       offsetY={h / 2}
-      onTransform={(e) => bakeTransform(e.target, item, ctx.onChange)}
+      onTransformEnd={(e) => bakeTransform(e.target, item, ctx.onChange)}
     >
       {frame !== 'none' && (
         <Rect
           width={w}
           height={h}
           fill="#fffdf9"
-          cornerRadius={frame === 'plain' ? 6 : 2}
-          shadowColor="#3b2a1f"
-          shadowBlur={18}
-          shadowOpacity={0.28}
+          cornerRadius={isPlain ? 6 : 3}
+          shadowEnabled={hasShadow}
+          shadowColor="#2e2018"
+          shadowBlur={20}
+          shadowOpacity={0.24}
           shadowOffsetY={8}
         />
       )}
@@ -90,25 +111,53 @@ function ImageItem({ item, ...ctx }) {
           width={iw}
           height={ih}
           crop={coverCrop(img, iw, ih)}
-          cornerRadius={frame === 'plain' ? 4 : 0}
-          shadowColor={frame === 'none' ? '#3b2a1f' : undefined}
-          shadowBlur={frame === 'none' ? 16 : 0}
-          shadowOpacity={0.25}
+          cornerRadius={isPlain ? 4 : frame === 'none' ? 6 : 0}
+          shadowEnabled={frame === 'none' && hasShadow}
+          shadowColor="#2e2018"
+          shadowBlur={18}
+          shadowOpacity={0.24}
+          shadowOffsetY={6}
         />
       ) : (
         <>
           <Rect x={pad} y={pad} width={iw} height={ih} fill="#efe4d3" />
           <Text
             x={pad}
-            y={pad + ih / 2 - 12}
+            y={pad + ih / 2 - 10}
             width={iw}
             align="center"
             text={status === 'failed' ? 'Görsel yüklenemedi' : 'Yükleniyor…'}
-            fontSize={22}
-            fontFamily="Inter"
-            fill="#857466"
+            fontSize={Math.max(12, Math.min(20, Math.round(iw * 0.1)))}
+            fontFamily="Plus Jakarta Sans"
+            fill="#7c6963"
           />
         </>
+      )}
+      {isPolaroid && item.caption && (
+        <Text
+          x={pad}
+          y={pad + ih + Math.max(4, (bottom - 26) / 2)}
+          width={iw}
+          align="center"
+          text={item.caption}
+          fontSize={Math.max(15, Math.min(26, Math.round(bottom * 0.45)))}
+          fontFamily="Caveat"
+          fill="#4c3b37"
+          listening={false}
+        />
+      )}
+      {frame === 'taped' && tapeImg && (
+        <KImage
+          image={tapeImg}
+          x={w / 2}
+          y={2}
+          width={Math.min(140, w * 0.55)}
+          height={Math.min(36, w * 0.15)}
+          offsetX={Math.min(140, w * 0.55) / 2}
+          offsetY={Math.min(36, w * 0.15) / 2}
+          rotation={-3}
+          listening={false}
+        />
       )}
     </Group>
   )
@@ -125,18 +174,31 @@ function StickerItem({ item, ...ctx }) {
       height={item.height}
       offsetX={item.width / 2}
       offsetY={item.height / 2}
-      onTransform={(e) => bakeTransform(e.target, item, ctx.onChange)}
+      shadowEnabled={Boolean(item.shadow)}
+      shadowColor="#2e2018"
+      shadowBlur={14}
+      shadowOpacity={0.22}
+      shadowOffsetY={4}
+      onTransformEnd={(e) => bakeTransform(e.target, item, ctx.onChange)}
     />
   )
 }
 
 function TextItem({ item, ...ctx }) {
-  const ref = useRef(null)
+  const textNodeRef = useRef(null)
+  const { registerNode } = ctx
   const common = useCommonHandlers(item, ctx)
 
-  // Yüksekliği metne göre otomatik; döndürme merkezde kalsın diye offsetY'yi ölçerek ayarla
+  const combinedRef = useCallback(
+    (node) => {
+      textNodeRef.current = node
+      registerNode(item.id, node)
+    },
+    [item.id, registerNode],
+  )
+
   useLayoutEffect(() => {
-    const n = ref.current
+    const n = textNodeRef.current
     if (n) {
       n.offsetY(n.height() / 2)
       n.getLayer()?.batchDraw()
@@ -145,8 +207,8 @@ function TextItem({ item, ...ctx }) {
 
   return (
     <Text
-      ref={ref}
       {...common}
+      ref={combinedRef}
       text={item.text}
       width={item.width}
       offsetX={item.width / 2}
@@ -156,7 +218,11 @@ function TextItem({ item, ...ctx }) {
       align={item.align || 'center'}
       lineHeight={1.15}
       padding={6}
-      onTransform={(e) => bakeTransform(e.target, item, ctx.onChange, { text: true })}
+      shadowEnabled={Boolean(item.shadow)}
+      shadowColor="rgba(40,30,28,0.28)"
+      shadowBlur={10}
+      shadowOffsetY={3}
+      onTransformEnd={(e) => bakeTransform(e.target, item, ctx.onChange, { text: true })}
       onDblClick={() => ctx.onEditText?.(item.id)}
       onDblTap={() => ctx.onEditText?.(item.id)}
     />
@@ -167,11 +233,18 @@ function SlotItem({ item, onSlotClick, ...ctx }) {
   const common = useCommonHandlers(item, ctx)
   const { width: w, height: h, frame } = item
   const polaroid = frame === 'polaroid'
-  const pad = polaroid ? 16 : 0
-  const bottom = polaroid ? 64 : 0
-  const iw = w - pad * 2
-  const ih = h - pad - bottom
+  const pad = polaroid ? Math.max(7, Math.min(14, Math.round(w * 0.055))) : 0
+  const bottom = polaroid ? Math.max(22, Math.min(48, Math.round(h * 0.16))) : 0
+  const iw = Math.max(20, w - pad * 2)
+  const ih = Math.max(20, h - pad - bottom)
+  const minDim = Math.min(iw, ih)
+  const btnRadius = Math.max(13, Math.min(24, Math.round(minDim * 0.16)))
+  const crossHalf = Math.round(btnRadius * 0.42)
+  const showLabel = minDim >= 115
+  const cy = pad + ih / 2 - (showLabel ? 10 : 0)
+
   const open = () => !ctx.readOnly && onSlotClick(item)
+
   return (
     <Group
       {...common}
@@ -181,28 +254,58 @@ function SlotItem({ item, onSlotClick, ...ctx }) {
       offsetY={h / 2}
       onClick={open}
       onTap={open}
-      onTransform={(e) => bakeTransform(e.target, item, ctx.onChange)}
+      onTransformEnd={(e) => bakeTransform(e.target, item, ctx.onChange)}
     >
       {polaroid ? (
-        <Rect width={w} height={h} fill="#fffdf9" shadowColor="#3b2a1f" shadowBlur={18} shadowOpacity={0.28} shadowOffsetY={8} cornerRadius={2} />
+        <Rect
+          width={w}
+          height={h}
+          fill="#fffdf9"
+          shadowColor="#2e2018"
+          shadowBlur={14}
+          shadowOpacity={0.22}
+          shadowOffsetY={6}
+          cornerRadius={3}
+        />
       ) : (
-        <Rect width={w} height={h} fill="rgba(255,255,255,0.55)" cornerRadius={8} />
+        <Rect width={w} height={h} fill="rgba(255,253,249,0.62)" cornerRadius={6} />
       )}
       <Rect
-        x={pad + (polaroid ? 0 : 6)}
-        y={pad + (polaroid ? 0 : 6)}
-        width={iw - (polaroid ? 0 : 12)}
-        height={ih - (polaroid ? 0 : 12)}
-        fill={polaroid ? '#f3e9da' : undefined}
-        stroke="#c9a37f"
-        strokeWidth={2.5}
-        dash={[10, 8]}
-        cornerRadius={polaroid ? 0 : 6}
+        x={pad + (polaroid ? 0 : 4)}
+        y={pad + (polaroid ? 0 : 4)}
+        width={iw - (polaroid ? 0 : 8)}
+        height={ih - (polaroid ? 0 : 8)}
+        fill={polaroid ? '#f5ede0' : undefined}
+        stroke="#cbb596"
+        strokeWidth={1.8}
+        dash={[7, 6]}
+        cornerRadius={polaroid ? 2 : 5}
       />
-      <Circle x={w / 2} y={pad + ih / 2 - 14} radius={30} fill="#c9764f" opacity={0.92} />
-      <Line points={[w / 2 - 12, pad + ih / 2 - 14, w / 2 + 12, pad + ih / 2 - 14]} stroke="#fff" strokeWidth={4} lineCap="round" />
-      <Line points={[w / 2, pad + ih / 2 - 26, w / 2, pad + ih / 2 - 2]} stroke="#fff" strokeWidth={4} lineCap="round" />
-      <Text x={0} y={pad + ih / 2 + 28} width={w} align="center" text="Fotoğraf ekle" fontSize={22} fontFamily="Inter" fill="#857466" />
+      <Circle x={w / 2} y={cy} radius={btnRadius} fill="#c26d51" opacity={0.92} />
+      <Line
+        points={[w / 2 - crossHalf, cy, w / 2 + crossHalf, cy]}
+        stroke="#fff"
+        strokeWidth={Math.max(2, btnRadius * 0.15)}
+        lineCap="round"
+      />
+      <Line
+        points={[w / 2, cy - crossHalf, w / 2, cy + crossHalf]}
+        stroke="#fff"
+        strokeWidth={Math.max(2, btnRadius * 0.15)}
+        lineCap="round"
+      />
+      {showLabel && (
+        <Text
+          x={0}
+          y={cy + btnRadius + 8}
+          width={w}
+          align="center"
+          text="Fotoğraf ekle"
+          fontSize={Math.max(12, Math.min(17, Math.round(minDim * 0.1)))}
+          fontFamily="Plus Jakarta Sans"
+          fill="#7c6963"
+        />
+      )}
     </Group>
   )
 }
@@ -210,13 +313,32 @@ function SlotItem({ item, onSlotClick, ...ctx }) {
 /* ---------- Tuval ---------- */
 
 const CanvasStage = forwardRef(function CanvasStage(
-  { items, background, selectedId, onSelect, onChange, onSlotClick, onEditText, readOnly = false },
+  {
+    items,
+    background,
+    backgroundConfig,
+    orientation = 'portrait',
+    selectedId,
+    onSelect,
+    onChange,
+    onSlotClick,
+    onEditText,
+    readOnly = false,
+  },
   ref,
 ) {
   const wrapRef = useRef(null)
   const stageRef = useRef(null)
   const trRef = useRef(null)
+  const nodeRefs = useRef(new Map())
   const [scale, setScale] = useState(0.5)
+
+  const { width: boardW, height: boardH } = getBoardSize(orientation)
+
+  const registerNode = useCallback((id, node) => {
+    if (node) nodeRefs.current.set(id, node)
+    else nodeRefs.current.delete(id)
+  }, [])
 
   // Kapsayıcıya sığacak şekilde ölçekle
   useLayoutEffect(() => {
@@ -224,28 +346,32 @@ const CanvasStage = forwardRef(function CanvasStage(
     if (!el) return
     const fit = () => {
       const { width, height } = el.getBoundingClientRect()
-      const s = Math.min(width / BOARD_WIDTH, height / BOARD_HEIGHT)
+      const s = Math.min(width / boardW, height / boardH)
       if (s > 0) setScale(s)
     }
     fit()
     const ro = new ResizeObserver(fit)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [boardW, boardH])
 
-  // Transformer'ı seçili öğeye bağla
+  // Transformer'ı doğrudan referans haritası üzerinden seçili öğeye bağla
+  // (CSS.escape rakamla başlayan UUID'leri bozduğu için nodeRefs kullanıyoruz)
   const selected = items.find((i) => i.id === selectedId)
   useEffect(() => {
     const tr = trRef.current
     const stage = stageRef.current
     if (!tr || !stage) return
-    const node = selectedId ? stage.findOne('#' + CSS.escape(selectedId)) : null
+    let node = selectedId ? nodeRefs.current.get(selectedId) : null
+    if (!node && selectedId) {
+      node = stage.findOne((n) => n.id() === selectedId && n.name() === 'item')
+    }
     tr.nodes(node && !readOnly ? [node] : [])
     tr.getLayer()?.batchDraw()
-  }, [selectedId, items, readOnly])
+  }, [selectedId, items, readOnly, orientation])
 
   useImperativeHandle(ref, () => ({
-    /** Transformer gizlenmiş halde tuvalin görüntüsünü verir. ratio=1 → 900x1200 */
+    /** Transformer gizlenmiş halde tuvalin görüntüsünü verir. */
     exportDataURL(ratio = 1, mime = 'image/png') {
       const stage = stageRef.current
       const tr = trRef.current
@@ -262,47 +388,93 @@ const CanvasStage = forwardRef(function CanvasStage(
     if (t === t.getStage() || t.name() === 'background') onSelect(null)
   }
 
-  const pattern = getBackgroundPattern(background)
-  const ctx = { readOnly, onSelect, onChange, onEditText }
+  // Arka plan: hazır doku ya da özel yüklenen görsel (cover + blur + opacity)
+  const isCustomBg = backgroundConfig?.type === 'custom' && Boolean(backgroundConfig?.customSrc)
+  const [customBgImg] = useImage(isCustomBg ? backgroundConfig.customSrc : null)
+  const bgOpacity = typeof backgroundConfig?.opacity === 'number' ? backgroundConfig.opacity : 1
+  const bgBlur = typeof backgroundConfig?.blur === 'number' ? backgroundConfig.blur : 0
 
+  const customBgCanvas = useMemo(() => {
+    if (!isCustomBg || !customBgImg) return null
+    return renderCustomBackgroundCanvas(customBgImg, boardW, boardH, bgBlur)
+  }, [isCustomBg, customBgImg, boardW, boardH, bgBlur])
+
+  const activePreset = backgroundConfig?.presetId || background || 'linen'
+  const pattern = getBackgroundPattern(activePreset)
+  const blurredPresetCanvas = useMemo(() => {
+    if (isCustomBg || bgBlur <= 0.5) return null
+    return renderCustomBackgroundCanvas(pattern, boardW, boardH, bgBlur)
+  }, [isCustomBg, pattern, boardW, boardH, bgBlur])
+
+  const ctx = { readOnly, onSelect, onChange, onEditText, registerNode }
   const isText = selected?.type === 'text'
   const isImageLike = selected?.type === 'image' || selected?.type === 'slot'
 
   return (
     <div ref={wrapRef} className="flex h-full w-full items-center justify-center" style={{ touchAction: 'none' }}>
       <div
-        className="overflow-hidden rounded-2xl shadow-[0_20px_50px_-20px_rgba(59,42,31,0.45)] ring-1 ring-black/5"
-        style={{ width: BOARD_WIDTH * scale, height: BOARD_HEIGHT * scale }}
+        className="overflow-hidden rounded-2xl shadow-[0_24px_60px_-20px_rgba(40,30,28,0.42)] ring-1 ring-ink-900/10 transition-[width,height] duration-200"
+        style={{ width: boardW * scale, height: boardH * scale }}
       >
         <Stage
           ref={stageRef}
-          width={BOARD_WIDTH * scale}
-          height={BOARD_HEIGHT * scale}
+          width={boardW * scale}
+          height={boardH * scale}
           scaleX={scale}
           scaleY={scale}
           onMouseDown={deselectIfEmpty}
           onTouchStart={deselectIfEmpty}
         >
           <Layer>
-            <Rect
-              name="background"
-              width={BOARD_WIDTH}
-              height={BOARD_HEIGHT}
-              fillPatternImage={pattern}
-              fillPatternRepeat="repeat"
-              fillPatternScale={background === 'cork' ? { x: 1.4, y: 1.4 } : { x: 1, y: 1 }}
-            />
-            {hasNotebookMargin(background) && (
-              <Line name="background" points={[90, 0, 90, BOARD_HEIGHT]} stroke="#e8a3a3" strokeWidth={2} listening={false} />
-            )}
-            {background === 'cork' && (
+            {/* Opaklık düşürüldüğünde alttan sıcak krem kağıt zemini görünsün */}
+            <Rect name="background" width={boardW} height={boardH} fill="#faf5ec" />
+
+            {isCustomBg && customBgCanvas ? (
+              <KImage
+                name="background"
+                image={customBgCanvas}
+                width={boardW}
+                height={boardH}
+                opacity={bgOpacity}
+              />
+            ) : blurredPresetCanvas ? (
+              <KImage
+                name="background"
+                image={blurredPresetCanvas}
+                width={boardW}
+                height={boardH}
+                opacity={bgOpacity}
+              />
+            ) : (
               <Rect
-                width={BOARD_WIDTH}
-                height={BOARD_HEIGHT}
-                stroke="#8a5f37"
-                strokeWidth={22}
+                name="background"
+                width={boardW}
+                height={boardH}
+                fillPatternImage={pattern}
+                fillPatternRepeat="repeat"
+                fillPatternScale={activePreset === 'cork' ? { x: 1.4, y: 1.4 } : { x: 1, y: 1 }}
+                opacity={bgOpacity}
+              />
+            )}
+
+            {!isCustomBg && hasNotebookMargin(activePreset) && (
+              <Line
+                name="background"
+                points={[84, 0, 84, boardH]}
+                stroke="#e3a6a6"
+                strokeWidth={2}
+                opacity={bgOpacity}
                 listening={false}
-                opacity={0.9}
+              />
+            )}
+            {!isCustomBg && activePreset === 'cork' && (
+              <Rect
+                width={boardW}
+                height={boardH}
+                stroke="#8a5f37"
+                strokeWidth={20}
+                listening={false}
+                opacity={0.88 * bgOpacity}
               />
             )}
           </Layer>
@@ -321,20 +493,31 @@ const CanvasStage = forwardRef(function CanvasStage(
               keepRatio={!isImageLike}
               enabledAnchors={
                 isImageLike
-                  ? ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right']
+                  ? [
+                      'top-left',
+                      'top-center',
+                      'top-right',
+                      'middle-left',
+                      'middle-right',
+                      'bottom-left',
+                      'bottom-center',
+                      'bottom-right',
+                    ]
                   : ['top-left', 'top-right', 'bottom-left', 'bottom-right']
               }
               anchorSize={isCoarse ? 18 : 11}
               anchorCornerRadius={isCoarse ? 9 : 6}
-              anchorStroke="#c9764f"
-              anchorFill="#fffdf9"
-              borderStroke="#c9764f"
-              borderStrokeWidth={1.5}
+              anchorStroke="#c26d51"
+              anchorFill="#fcf9f4"
+              borderStroke="#c26d51"
+              borderStrokeWidth={1.6}
               rotateAnchorOffset={isCoarse ? 34 : 26}
               rotationSnaps={[0, 90, 180, 270]}
               rotationSnapTolerance={4}
               padding={isText ? 2 : 0}
-              boundBoxFunc={(oldBox, newBox) => (Math.abs(newBox.width) < 24 || Math.abs(newBox.height) < 24 ? oldBox : newBox)}
+              boundBoxFunc={(oldBox, newBox) =>
+                Math.abs(newBox.width) < 24 || Math.abs(newBox.height) < 24 ? oldBox : newBox
+              }
             />
           </Layer>
         </Stage>

@@ -1,4 +1,4 @@
-import { BOARD_WIDTH, BOARD_HEIGHT } from './constants'
+import { getBoardSize } from './constants'
 
 export const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
@@ -9,124 +9,264 @@ export const uid = () =>
   {
     id, type: 'image' | 'text' | 'sticker' | 'slot',
     x, y, width, height, rotation,
-    // image:   src, frame: 'polaroid' | 'plain' | 'none', source: 'upload' | 'unsplash', credit?
+    // image:   src, frame: 'polaroid' | 'plain' | 'taped' | 'none', shadow: boolean, caption?: string, source, credit?
     // text:    text, fontFamily, fontSize, fill, align
     // sticker: stickerId, src
-    // slot:    frame  (şablondaki boş çerçeve)
+    // slot:    frame
   }
 */
 
-export function newImageItem({ src, naturalWidth, naturalHeight, source, credit, frame = 'polaroid' }) {
-  const maxSide = 380
+export function newImageItem({
+  src,
+  naturalWidth,
+  naturalHeight,
+  source,
+  credit,
+  frame = 'polaroid',
+  orientation = 'portrait',
+}) {
+  const { width: bw, height: bh } = getBoardSize(orientation)
+  const maxSide = 320
   const ratio = naturalWidth && naturalHeight ? naturalWidth / naturalHeight : 1
   const width = ratio >= 1 ? maxSide : Math.round(maxSide * ratio)
   const height = ratio >= 1 ? Math.round(maxSide / ratio) : maxSide
-  const extra = frame === 'polaroid' ? { width: width + 32, height: height + 80 } : { width, height }
+  const extra =
+    frame === 'polaroid'
+      ? { width: width + 28, height: height + 68 }
+      : frame === 'plain' || frame === 'taped'
+        ? { width: width + 16, height: height + 16 }
+        : { width, height }
+
   return {
     id: uid(),
     type: 'image',
-    x: BOARD_WIDTH / 2 + rand(-60, 60),
-    y: BOARD_HEIGHT / 2 + rand(-60, 60),
-    rotation: rand(-4, 4),
+    x: bw / 2 + rand(-90, 90),
+    y: bh / 2 + rand(-90, 90),
+    rotation: frame === 'polaroid' || frame === 'taped' ? rand(-4, 4) : 0,
     src,
     source,
     credit: credit || null,
     frame,
+    shadow: true,
+    caption: '',
     ...extra,
   }
 }
 
-export function newTextItem(overrides = {}) {
+export function newTextItem(overrides = {}, orientation = 'portrait') {
+  const { width: bw, height: bh } = getBoardSize(orientation)
   return {
     id: uid(),
     type: 'text',
-    x: BOARD_WIDTH / 2,
-    y: BOARD_HEIGHT / 2,
+    x: bw / 2,
+    y: bh / 2,
     width: 460,
     height: 80,
     rotation: 0,
     text: '2027 benim yılım ✨',
     fontFamily: 'Caveat',
-    fontSize: 64,
-    fill: '#2f2620',
+    fontSize: 60,
+    fill: '#281e1c',
     align: 'center',
     ...overrides,
   }
 }
 
-export function newStickerItem(sticker) {
+export function newStickerItem(sticker, orientation = 'portrait') {
+  const { width: bw, height: bh } = getBoardSize(orientation)
   return {
     id: uid(),
     type: 'sticker',
-    stickerId: sticker.id,
+    stickerId: sticker.id || 'custom',
     src: sticker.src,
-    x: BOARD_WIDTH / 2 + rand(-80, 80),
-    y: BOARD_HEIGHT / 2 + rand(-80, 80),
-    width: sticker.w,
-    height: sticker.h,
-    rotation: sticker.id.startsWith('washi') ? rand(-12, 12) : rand(-6, 6),
+    x: bw / 2 + rand(-90, 90),
+    y: bh / 2 + rand(-90, 90),
+    width: sticker.w || 160,
+    height: sticker.h || 160,
+    rotation: String(sticker.id || '').startsWith('washi') ? rand(-10, 10) : rand(-5, 5),
   }
+}
+
+export function newCustomStickerItem({ src, naturalWidth, naturalHeight }, orientation = 'portrait') {
+  const maxSide = 210
+  const ratio = naturalWidth && naturalHeight ? naturalWidth / naturalHeight : 1
+  const w = ratio >= 1 ? maxSide : Math.round(maxSide * ratio)
+  const h = ratio >= 1 ? Math.round(maxSide / ratio) : maxSide
+  return newStickerItem({ id: 'custom-sticker', src, w, h }, orientation)
 }
 
 function rand(min, max) {
   return Math.round(min + Math.random() * (max - min))
 }
 
-export function createTemplate(templateId) {
-  if (templateId === 'polaroid6') {
-    const items = []
-    const cols = [235, 665]
-    const rows = [215, 600, 985]
-    const tilts = [-4, 3, 2, -3, -2, 4]
-    let i = 0
-    for (const y of rows) {
-      for (const x of cols) {
-        items.push({ id: uid(), type: 'slot', frame: 'polaroid', x, y, width: 330, height: 360, rotation: tilts[i] })
+/**
+ * 3 ana şablon modu:
+ * - 'grid15' : 15'li Kolaj / Grid (Dikeyde 3x5, Yatayda 5x3)
+ * - 'grid30' : 30'lu Büyük Pano  (Dikeyde 5x6, Yatayda 6x5)
+ * - 'free'   : Sınırsız Serbest Tuval
+ */
+export function createTemplate(templateId, orientation = 'portrait') {
+  const { width: bw, height: bh } = getBoardSize(orientation)
+  const isLandscape = orientation === 'landscape'
+
+  if (templateId === 'grid15') {
+    const cols = isLandscape ? 5 : 3
+    const rows = isLandscape ? 3 : 5
+    const marginX = 34
+    const topSpace = 86
+    const bottomMargin = 32
+    const gutter = 16
+    const w = Math.round((bw - marginX * 2 - gutter * (cols - 1)) / cols)
+    const h = Math.round((bh - topSpace - bottomMargin - gutter * (rows - 1)) / rows)
+
+    const items = [
+      newTextItem(
+        {
+          x: bw / 2,
+          y: 46,
+          width: bw - 120,
+          text: '2027 · Vision Board',
+          fontFamily: 'Cormorant Garamond',
+          fontSize: 44,
+          fill: '#281e1c',
+        },
+        orientation,
+      ),
+    ]
+
+    const tilts = [-1.6, 1.2, -0.8, 1.5, -1.2]
+    let idx = 0
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = marginX + w / 2 + c * (w + gutter)
+        const cy = topSpace + h / 2 + r * (h + gutter)
         items.push({
           id: uid(),
-          type: 'sticker',
-          stickerId: i % 2 ? 'washi-sage' : 'washi-rose',
-          src: i % 2 ? '/stickers/washi-sage.svg' : '/stickers/washi-rose.svg',
-          x: x + (i % 2 ? 20 : -20),
-          y: y - 178,
-          width: 150,
-          height: 42,
-          rotation: tilts[i] * -2,
+          type: 'slot',
+          frame: 'polaroid',
+          x: cx,
+          y: cy,
+          width: w,
+          height: h,
+          rotation: tilts[idx % tilts.length],
         })
-        i++
+        idx++
       }
     }
-    return { background: 'cork', items }
+
+    // Köşelere zarif washi bant detayları
+    items.push({
+      id: uid(),
+      type: 'sticker',
+      stickerId: 'washi-gold',
+      src: '/stickers/washi-gold.svg',
+      x: marginX + 55,
+      y: topSpace - 2,
+      width: 120,
+      height: 34,
+      rotation: -18,
+    })
+    items.push({
+      id: uid(),
+      type: 'sticker',
+      stickerId: 'washi-sage',
+      src: '/stickers/washi-sage.svg',
+      x: bw - marginX - 55,
+      y: topSpace - 2,
+      width: 120,
+      height: 34,
+      rotation: 18,
+    })
+
+    return { background: 'linen', items }
   }
 
-  if (templateId === 'collage9') {
-    const items = []
-    const margin = 40
-    const gutter = 20
-    const w = (BOARD_WIDTH - margin * 2 - gutter * 2) / 3
-    const h = (BOARD_HEIGHT - margin * 2 - gutter * 2) / 3
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
+  if (templateId === 'grid30') {
+    const cols = isLandscape ? 6 : 5
+    const rows = isLandscape ? 5 : 6
+    const marginX = 24
+    const topSpace = 72
+    const bottomMargin = 24
+    const gutter = 10
+    const w = Math.round((bw - marginX * 2 - gutter * (cols - 1)) / cols)
+    const h = Math.round((bh - topSpace - bottomMargin - gutter * (rows - 1)) / rows)
+
+    const items = [
+      newTextItem(
+        {
+          x: bw / 2,
+          y: 38,
+          width: bw - 100,
+          text: '2027 · BÜYÜK VİZYON PANOSU',
+          fontFamily: 'Cormorant Garamond',
+          fontSize: 36,
+          fill: '#281e1c',
+        },
+        orientation,
+      ),
+    ]
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
         items.push({
           id: uid(),
           type: 'slot',
           frame: 'plain',
-          x: margin + w / 2 + c * (w + gutter),
-          y: margin + h / 2 + r * (h + gutter),
+          x: marginX + w / 2 + c * (w + gutter),
+          y: topSpace + h / 2 + r * (h + gutter),
           width: w,
           height: h,
           rotation: 0,
         })
       }
     }
+
     return { background: 'paper', items }
   }
 
-  // Serbest tuval
+  // Sınırsız Serbest Tuval (Free-form)
   return {
-    background: 'paper',
-    items: [newTextItem({ y: 110, text: '2027 Vision Board', fontFamily: 'Playfair Display', fontSize: 72, width: 700 })],
+    background: 'linen',
+    items: [
+      newTextItem(
+        {
+          x: bw / 2,
+          y: 96,
+          text: '2027 Vision Board',
+          fontFamily: 'Cormorant Garamond',
+          fontSize: 68,
+          width: Math.min(720, bw - 80),
+          fill: '#281e1c',
+        },
+        orientation,
+      ),
+      {
+        id: uid(),
+        type: 'sticker',
+        stickerId: 'sparkle',
+        src: '/stickers/sparkle.svg',
+        x: bw / 2 + 250,
+        y: 88,
+        width: 58,
+        height: 58,
+        rotation: 8,
+      },
+    ],
   }
+}
+
+/** Tuval yönü (Dikey <-> Yatay) değiştiğinde mevcut öğelerin konumunu orantılı taşır. */
+export function reorientItems(items, fromOrientation, toOrientation) {
+  if (fromOrientation === toOrientation) return items
+  const from = getBoardSize(fromOrientation)
+  const to = getBoardSize(toOrientation)
+  const rx = to.width / from.width
+  const ry = to.height / from.height
+  return items.map((it) => ({
+    ...it,
+    x: Math.round(it.x * rx),
+    y: Math.round(it.y * ry),
+  }))
 }
 
 // Boş bir şablon çerçevesine fotoğraf yerleştir
@@ -139,7 +279,9 @@ export function fillSlot(slot, { src, source, credit }) {
     width: slot.width,
     height: slot.height,
     rotation: slot.rotation,
-    frame: slot.frame,
+    frame: slot.frame || 'plain',
+    shadow: true,
+    caption: '',
     src,
     source,
     credit: credit || null,

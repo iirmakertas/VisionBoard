@@ -1,17 +1,19 @@
-// Arka plan dokularını harici dosya olmadan, prosedürel olarak canvas üzerinde üretir.
-// Konva Rect'in fillPatternImage özelliği HTMLCanvasElement kabul eder.
+// Arka plan dokularını harici dosya olmadan prosedürel olarak canvas üzerinde üretir
+// ve özel yüklenen arka plan görselleri için cover + blur işleme sağlar.
 
 const cache = new Map()
 
 const PASTELS = {
-  'pastel-rose': '#f6dcd6',
-  'pastel-sage': '#dce6d5',
-  'pastel-sky': '#d9e5ef',
+  'pastel-rose': '#f5deda',
+  'pastel-sage': '#dfe8dc',
+  'pastel-sky': '#dce6ee',
   'pastel-lilac': '#e5dcef',
   'pastel-butter': '#f7ecc7',
+  'pastel-champagne': '#f5ebd3',
+  'pastel-plum': '#eadde4',
+  'pastel-espresso': '#332623',
 }
 
-// Deterministik rastgele (her render aynı doku)
 function seeded(seed = 7) {
   let s = seed
   return () => {
@@ -20,10 +22,10 @@ function seeded(seed = 7) {
   }
 }
 
-function makeCanvas(size) {
+function makeCanvas(w, h = w) {
   const c = document.createElement('canvas')
-  c.width = size
-  c.height = size
+  c.width = Math.max(1, Math.round(w))
+  c.height = Math.max(1, Math.round(h))
   return c
 }
 
@@ -55,10 +57,10 @@ function paper() {
   const c = makeCanvas(size)
   const ctx = c.getContext('2d')
   const r = seeded(23)
-  ctx.fillStyle = '#f4ead8'
+  ctx.fillStyle = '#f5ece0'
   ctx.fillRect(0, 0, size, size)
   for (let i = 0; i < 1800; i++) {
-    ctx.fillStyle = r() > 0.5 ? '#e8dbc3' : '#fbf5ea'
+    ctx.fillStyle = r() > 0.5 ? '#e8dbc6' : '#fcf8f2'
     ctx.globalAlpha = 0.25 + r() * 0.35
     ctx.fillRect(r() * size, r() * size, 1.2, 1.2)
   }
@@ -76,13 +78,34 @@ function paper() {
   return c
 }
 
+function linen() {
+  const size = 128
+  const c = makeCanvas(size)
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#f1e7d8'
+  ctx.fillRect(0, 0, size, size)
+  ctx.strokeStyle = 'rgba(138, 112, 86, 0.08)'
+  ctx.lineWidth = 1
+  for (let i = 0; i < size; i += 4) {
+    ctx.beginPath()
+    ctx.moveTo(0, i + 0.5)
+    ctx.lineTo(size, i + 0.5)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(i + 0.5, 0)
+    ctx.lineTo(i + 0.5, size)
+    ctx.stroke()
+  }
+  return c
+}
+
 function grid() {
   const size = 40
   const c = makeCanvas(size)
   const ctx = c.getContext('2d')
   ctx.fillStyle = '#fbfaf6'
   ctx.fillRect(0, 0, size, size)
-  ctx.strokeStyle = '#c9d8e6'
+  ctx.strokeStyle = '#d8cfc2'
   ctx.lineWidth = 1
   ctx.beginPath()
   ctx.moveTo(0, 0.5)
@@ -99,11 +122,10 @@ function solid(color) {
   const ctx = c.getContext('2d')
   ctx.fillStyle = color
   ctx.fillRect(0, 0, size, size)
-  // Çok hafif grenli doku
   const r = seeded(5)
   for (let i = 0; i < 120; i++) {
     ctx.fillStyle = r() > 0.5 ? '#ffffff' : '#000000'
-    ctx.globalAlpha = 0.03
+    ctx.globalAlpha = 0.025
     ctx.fillRect(r() * size, r() * size, 1, 1)
   }
   ctx.globalAlpha = 1
@@ -114,6 +136,7 @@ export function getBackgroundPattern(style) {
   if (cache.has(style)) return cache.get(style)
   let canvas
   if (style === 'cork') canvas = cork()
+  else if (style === 'linen') canvas = linen()
   else if (style === 'grid') canvas = grid()
   else if (PASTELS[style]) canvas = solid(PASTELS[style])
   else canvas = paper()
@@ -122,3 +145,49 @@ export function getBackgroundPattern(style) {
 }
 
 export const hasNotebookMargin = (style) => style === 'grid'
+
+/**
+ * Özel yüklenen arka plan görselini hedef tuval boyutuna `cover` olarak oturtur
+ * ve tüm tarayıcılarda çalışan yumuşak bulanıklık (blur) uygular.
+ */
+export function renderCustomBackgroundCanvas(img, width, height, blurPx = 0) {
+  if (!img) return null
+  const out = makeCanvas(width, height)
+  const ctx = out.getContext('2d')
+
+  const scale = Math.max(width / img.width, height / img.height)
+  const dw = img.width * scale
+  const dh = img.height * scale
+  const dx = (width - dw) / 2
+  const dy = (height - dh) / 2
+
+  if (blurPx <= 0.5) {
+    ctx.drawImage(img, dx, dy, dw, dh)
+    return out
+  }
+
+  // Kademeli downscale/upscale blur: Safari dahil her cihazda hızlı ve CORS-güvenli
+  const factor = Math.max(1.5, 1 + blurPx * 0.9)
+  const smallW = Math.max(16, Math.round(width / factor))
+  const smallH = Math.max(16, Math.round(height / factor))
+  const temp = makeCanvas(smallW, smallH)
+  const tctx = temp.getContext('2d')
+  tctx.imageSmoothingEnabled = true
+  tctx.imageSmoothingQuality = 'high'
+
+  const sScale = Math.max(smallW / img.width, smallH / img.height)
+  const sdw = img.width * sScale
+  const sdh = img.height * sScale
+  tctx.drawImage(img, (smallW - sdw) / 2, (smallH - sdh) / 2, sdw, sdh)
+
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  if ('filter' in ctx) {
+    ctx.filter = `blur(${Math.min(12, blurPx * 0.45)}px)`
+  }
+  // Kenarlarda şeffaf boşluk kalmaması için hafif taşırarak çiz
+  const bleed = Math.ceil(blurPx * 1.4)
+  ctx.drawImage(temp, -bleed, -bleed, width + bleed * 2, height + bleed * 2)
+  ctx.filter = 'none'
+  return out
+}

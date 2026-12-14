@@ -1,27 +1,46 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Playfair Display', ui-serif, Georgia, serif;
-  --font-hand: 'Caveat', cursive;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Cormorant Garamond', 'Playfair Display', ui-serif, Georgia, serif;
+  --font-display: 'Playfair Display', 'Cormorant Garamond', ui-serif, Georgia, serif;
+  --font-hand: 'Caveat', 'Reenie Beanie', cursive;
 
-  --color-cream-50: #fdfaf5;
-  --color-cream-100: #f9f3ea;
-  --color-cream-200: #f3e9da;
-  --color-cream-300: #e9d9c1;
-  --color-cream-400: #d9c09c;
-  --color-ink-900: #2f2620;
-  --color-ink-700: #54463b;
-  --color-ink-500: #857466;
-  --color-ink-300: #b9aa9b;
-  --color-terra-400: #d98c67;
-  --color-terra-500: #c9764f;
-  --color-terra-600: #b0603c;
-  --color-sage-400: #9fb39a;
-  --color-sage-500: #7f9a79;
+  /* Sıcak keten & krem zeminler */
+  --color-cream-50: #fcf9f4;
+  --color-cream-100: #f6f0e6;
+  --color-cream-200: #ece2d2;
+  --color-cream-300: #dfd0ba;
+  --color-cream-400: #cbb596;
 
-  --shadow-soft: 0 10px 30px -12px rgb(84 70 59 / 0.25);
-  --shadow-softer: 0 4px 16px -6px rgb(84 70 59 / 0.18);
+  /* Koyu espresso & sıcak mürdüm tipografi */
+  --color-ink-900: #281e1c;
+  --color-ink-700: #4c3b37;
+  --color-ink-500: #7c6963;
+  --color-ink-300: #b3a29b;
+
+  /* Yumuşak terracotta */
+  --color-terra-400: #d5886c;
+  --color-terra-500: #c26d51;
+  --color-terra-600: #a8583e;
+
+  /* Adaçayı yeşili (Sage) */
+  --color-sage-100: #e7efe7;
+  --color-sage-400: #98b099;
+  --color-sage-500: #728e74;
+  --color-sage-600: #59735b;
+
+  /* Şampanya & Antik Altın + Mürdüm */
+  --color-gold-100: #f7eed8;
+  --color-gold-300: #e3c992;
+  --color-gold-400: #cfa85f;
+  --color-gold-500: #b68d43;
+  --color-plum-700: #593849;
+  --color-plum-800: #422736;
+
+  --shadow-soft: 0 14px 36px -14px rgb(40 30 28 / 0.18), 0 4px 12px -4px rgb(40 30 28 / 0.08);
+  --shadow-softer: 0 6px 18px -8px rgb(40 30 28 / 0.15);
+  --shadow-glow: 0 0 36px -8px rgb(207 168 95 / 0.45);
 }
 
 @layer base {
@@ -31,7 +50,7 @@
     height: 100%;
   }
   body {
-    @apply bg-cream-100 text-ink-900 font-sans antialiased;
+    @apply bg-cream-100 text-ink-900 font-sans antialiased selection:bg-gold-300/40 selection:text-ink-900;
     -webkit-tap-highlight-color: transparent;
   }
   button {
@@ -46,35 +65,55 @@
   .btn,
   .btn-primary,
   .btn-accent,
-  .btn-ghost {
+  .btn-ghost,
+  .btn-sage {
     @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-all duration-200 active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100;
   }
   .btn-primary {
-    @apply bg-ink-900 text-cream-50 hover:bg-ink-700 shadow-softer;
+    @apply bg-ink-900 text-cream-50 hover:bg-plum-800 hover:-translate-y-0.5 shadow-softer;
   }
   .btn-accent {
-    @apply bg-terra-500 text-white hover:bg-terra-600 shadow-softer;
+    @apply bg-gradient-to-br from-terra-500 to-terra-600 text-white hover:from-terra-600 hover:to-plum-700 hover:-translate-y-0.5 shadow-softer;
+  }
+  .btn-sage {
+    @apply bg-sage-500 text-white hover:bg-sage-600 hover:-translate-y-0.5 shadow-softer;
   }
   .btn-ghost {
-    @apply bg-white/70 text-ink-900 hover:bg-white border border-cream-300;
+    @apply bg-white/75 text-ink-900 hover:bg-white hover:-translate-y-0.5 border border-cream-300/80 backdrop-blur-sm;
   }
   .card {
-    @apply rounded-3xl bg-white/80 shadow-soft border border-cream-200 backdrop-blur;
+    @apply rounded-3xl bg-white/80 shadow-soft border border-white/80 ring-1 ring-cream-300/50 backdrop-blur-md;
+  }
+  .glass-panel {
+    @apply bg-cream-50/85 backdrop-blur-md border-cream-200/90;
   }
   .input {
-    @apply w-full rounded-2xl border border-cream-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-ink-300 focus:border-terra-400 focus:ring-4 focus:ring-terra-400/15;
+    @apply w-full rounded-2xl border border-cream-300/90 bg-white/90 px-4 py-2.5 text-sm outline-none transition placeholder:text-ink-300 focus:border-gold-400 focus:bg-white focus:ring-4 focus:ring-gold-300/25;
   }
   .icon-btn {
-    @apply inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 transition hover:bg-cream-200 active:scale-95 disabled:opacity-40;
+    @apply inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-700 transition hover:bg-cream-200/80 active:scale-95 disabled:opacity-40;
   }
 }
 
+/* Dokunsal keten & kağıt arka planı */
 .paper-bg {
-  background-color: #f6efe4;
+  background-color: #f6f0e6;
   background-image:
-    radial-gradient(circle at 15% 20%, rgb(217 140 103 / 0.12), transparent 40%),
-    radial-gradient(circle at 85% 10%, rgb(159 179 154 / 0.16), transparent 40%),
-    radial-gradient(circle at 70% 90%, rgb(217 192 156 / 0.25), transparent 45%);
+    radial-gradient(circle at 12% 16%, rgb(194 109 81 / 0.11), transparent 42%),
+    radial-gradient(circle at 88% 12%, rgb(152 176 153 / 0.18), transparent 42%),
+    radial-gradient(circle at 75% 85%, rgb(227 201 146 / 0.24), transparent 48%),
+    radial-gradient(circle at 20% 82%, rgb(89 56 73 / 0.06), transparent 40%),
+    repeating-linear-gradient(0deg, rgb(40 30 28 / 0.012) 0px, rgb(40 30 28 / 0.012) 1px, transparent 1px, transparent 3px),
+    repeating-linear-gradient(90deg, rgb(40 30 28 / 0.01) 0px, rgb(40 30 28 / 0.01) 1px, transparent 1px, transparent 4px);
+}
+
+.cork-surface {
+  background-color: #ba8c60;
+  background-image:
+    radial-gradient(rgb(132 89 49 / 0.45) 1px, transparent 1.6px),
+    radial-gradient(rgb(225 190 151 / 0.35) 1px, transparent 1.5px);
+  background-size: 10px 10px, 13px 13px;
+  background-position: 0 0, 5px 5px;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -122,4 +161,30 @@
 }
 .animate-sheet-in {
   animation: sheet-in 0.25s ease-out;
+}
+
+@keyframes shimmer-glow {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.03);
+  }
+}
+.animate-shimmer-glow {
+  animation: shimmer-glow 4s ease-in-out infinite;
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(-4deg);
+  }
+}
+.animate-float-slow {
+  animation: float-slow 5.5s ease-in-out infinite;
 }
