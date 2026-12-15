@@ -6,6 +6,7 @@ import { isSupabaseConfigured } from './lib/supabase'
 import { createTemplate, uid } from './lib/board'
 import { deleteBoard, fetchMyBoard } from './lib/boardService'
 import Landing from './components/Landing'
+import ResetPasswordModal from './components/ResetPasswordModal'
 
 // Editör (Konva + sıkıştırma + konfeti) ve Kilitli Kasa yalnızca giriş yapıldıktan sonra yüklenir
 const BoardEditor = lazy(() => import('./components/BoardEditor/BoardEditor'))
@@ -48,7 +49,7 @@ function buildDraftBoard() {
 }
 
 function AppRouter() {
-  const { user, loading: authLoading, signOut } = useAuth()
+  const { user, loading: authLoading, isPasswordRecovery, clearPasswordRecovery, signOut } = useAuth()
   const toast = useToast()
 
   const [board, setBoard] = useState(null)
@@ -146,6 +147,16 @@ function AppRouter() {
 
   if (authLoading || isBoardChecking) {
     return <LoadingScreen />
+  }
+
+  // Şifre sıfırlama bağlantısından dönüldüyse doğrudan editöre atmak yerine Yeni Şifre Belirle penceresini aç
+  if (isPasswordRecovery) {
+    return (
+      <ResetPasswordModal
+        onComplete={clearPasswordRecovery}
+        onCancel={clearPasswordRecovery}
+      />
+    )
   }
 
   if (!user) {

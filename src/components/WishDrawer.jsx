@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   X, Plus, Trash2, Loader2, Check, ListChecks, SlidersHorizontal, Layers,
   ArrowUpToLine, ArrowDownToLine, ChevronUp, ChevronDown, RotateCcw, RotateCw,
   Copy, Replace, ImagePlus, Type, Sticker, AlignLeft, AlignCenter, AlignRight,
-  Sparkles, RectangleVertical, RectangleHorizontal, PanelRightOpen,
+  Sparkles, RectangleVertical, RectangleHorizontal, PanelRightOpen, Move, ZoomIn,
 } from 'lucide-react'
 import { FONTS, TEXT_COLORS } from '../lib/constants'
 
@@ -22,6 +22,109 @@ const FRAME_STYLES = [
   { id: 'plain', label: 'İnce Beyaz' },
   { id: 'none', label: 'Çerçevesiz' },
 ]
+
+const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0.5))
+
+/* ------------------------------------------------------------------ */
+/*  Çerçeve İçi Etkileşimli Fotoğraf Sürükleme / Hizalama Kutusu       */
+/* ------------------------------------------------------------------ */
+
+function InteractivePhotoCropper({ item, onUpdateItem }) {
+  const boxRef = useRef(null)
+  const dragRef = useRef(null)
+
+  const cropX = clamp01(item.cropX ?? 0.5)
+  const cropY = clamp01(item.cropY ?? 0.5)
+  const cropScale = Math.max(1, Number(item.cropScale) || 1)
+  const aspect = Math.max(0.55, Math.min(1.8, (item.width || 1) / Math.max(1, item.height || 1)))
+
+  const handlePointerDown = (e) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      startCropX: cropX,
+      startCropY: cropY,
+    }
+  }
+
+  const handlePointerMove = (e) => {
+    if (!dragRef.current || !boxRef.current) return
+    const rect = boxRef.current.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    // Parmağı sağa/aşağı çektikçe görsel o yöne kaysın
+    const sensitivity = 1.35 / cropScale
+    const dx = ((e.clientX - dragRef.current.startX) / rect.width) * sensitivity
+    const dy = ((e.clientY - dragRef.current.startY) / rect.height) * sensitivity
+    onUpdateItem(item.id, {
+      cropX: Number(clamp01(dragRef.current.startCropX - dx).toFixed(4)),
+      cropY: Number(clamp01(dragRef.current.startCropY - dy).toFixed(4)),
+    })
+  }
+
+  const handlePointerUp = () => {
+    dragRef.current = null
+  }
+
+  return (
+    <div className="space-y-2.5 rounded-2xl border border-terra-400/35 bg-cream-50/90 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-900">
+          <Move className="h-3.5 w-3.5 text-terra-500" /> Fotoğrafı Çerçeve İçinde Hizala
+        </span>
+        <button
+          type="button"
+          onClick={() => onUpdateItem(item.id, { cropX: 0.5, cropY: 0.5, cropScale: 1 })}
+          className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-plum-700 ring-1 ring-cream-300 hover:bg-cream-100"
+        >
+          Ortala
+        </button>
+      </div>
+
+      <div
+        ref={boxRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        style={{ aspectRatio: String(aspect), touchAction: 'none' }}
+        className="relative mx-auto max-h-44 w-full cursor-grab overflow-hidden rounded-xl border-2 border-dashed border-terra-400/70 bg-white shadow-inner select-none active:cursor-grabbing"
+      >
+        <img
+          src={item.src}
+          alt="Hizalama önizlemesi"
+          draggable={false}
+          className="pointer-events-none h-full w-full object-cover transition-none"
+          style={{
+            objectPosition: `${Math.round(cropX * 100)}% ${Math.round(cropY * 100)}%`,
+            transform: `scale(${cropScale})`,
+            transformOrigin: `${Math.round(cropX * 100)}% ${Math.round(cropY * 100)}%`,
+          }}
+        />
+        <span className="pointer-events-none absolute inset-x-2 bottom-1.5 rounded-full bg-ink-900/65 px-2.5 py-1 text-center text-[10px] font-medium text-white backdrop-blur-sm">
+          ✥ Fotoğrafı sürükleyerek çerçeve içinde konumlandırabilirsiniz
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2 pt-0.5">
+        <ZoomIn className="h-3.5 w-3.5 shrink-0 text-ink-500" />
+        <span className="text-[11px] text-ink-500">Yakınlaştır</span>
+        <input
+          type="range"
+          min={1}
+          max={2.5}
+          step={0.05}
+          value={cropScale}
+          onChange={(e) => onUpdateItem(item.id, { cropScale: Number(e.target.value) })}
+          className="flex-1 accent-terra-500"
+        />
+        <span className="w-10 text-right text-[11px] tabular-nums font-medium text-ink-700">
+          %{Math.round(cropScale * 100)}
+        </span>
+      </div>
+    </div>
+  )
+}
 
 /* ------------------------------------------------------------------ */
 /*  Dilek Listesi Sekmesi                                              */
@@ -54,7 +157,7 @@ function WishListTab({ wishes, onAdd, onRemove, onToggle, readOnly }) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="space-y-3 pb-6">
       {!readOnly && (
         <form
           onSubmit={(e) => {
@@ -82,7 +185,7 @@ function WishListTab({ wishes, onAdd, onRemove, onToggle, readOnly }) {
         </form>
       )}
 
-      <div className="no-scrollbar mt-4 min-h-0 flex-1 space-y-2 overflow-y-auto pb-4">
+      <div className="space-y-2">
         {wishes.length === 0 && (
           <div className="rounded-3xl border border-dashed border-cream-300 bg-white/60 p-5 text-center">
             <Sparkles className="mx-auto h-6 w-6 text-gold-500" />
@@ -173,7 +276,7 @@ function PropertiesTab({
 }) {
   if (!selected) {
     return (
-      <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
+      <div className="space-y-4 pb-6">
         <div className="rounded-3xl border border-cream-200 bg-white/80 p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">Tuval Yönü</p>
           <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -205,7 +308,7 @@ function PropertiesTab({
           <SlidersHorizontal className="mx-auto h-6 w-6 text-gold-500" />
           <p className="mt-2 font-serif text-lg font-semibold">Öğe seçilmedi</p>
           <p className="mt-1 text-xs leading-relaxed text-ink-500">
-            Boyut, açı, çerçeve, gölge veya katman ayarlarını düzenlemek için tuvaldeki bir öğeye dokun.
+            Fotoğraf hizalama, boyut, açı, çerçeve veya katman ayarları için tuvaldeki bir öğeye dokun.
           </p>
           <div className="mt-4 grid grid-cols-3 gap-2">
             <button
@@ -237,7 +340,9 @@ function PropertiesTab({
 
   const typeLabel =
     selected.type === 'image'
-      ? 'Fotoğraf'
+      ? selected.fromSlot
+        ? 'Şablon Fotoğrafı'
+        : 'Fotoğraf'
       : selected.type === 'text'
         ? 'Yazı / Not'
         : selected.type === 'sticker'
@@ -245,180 +350,23 @@ function PropertiesTab({
           : 'Fotoğraf Çerçevesi'
 
   const rot = Math.round(selected.rotation || 0)
-  const normalizedRot = ((rot + 180) % 360 + 360) % 360 - 180
+  const normalizedRot = (((rot + 180) % 360) + 360) % 360 - 180
+  const isFixedSlotFrame = Boolean(selected.fromSlot || selected.type === 'slot')
 
   return (
-    <div className="no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
-      {/* Üst aksiyonlar */}
-      <div className="rounded-3xl border border-cream-200 bg-white/90 p-3.5">
-        <div className="flex items-center justify-between">
-          <span className="rounded-full bg-gold-100 px-2.5 py-0.5 text-xs font-semibold text-plum-800">
-            {typeLabel}
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onDuplicate}
-              className="icon-btn h-8 w-8"
-              title="Çoğalt"
-              aria-label="Çoğalt"
-            >
-              <Copy className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onDelete}
-              className="icon-btn h-8 w-8 text-red-600 hover:bg-red-50"
-              title="Sil"
-              aria-label="Sil"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Katman sıralaması */}
-        <p className="mt-3 text-[11px] font-medium text-ink-500">Katman Sırası</p>
-        <div className="mt-1.5 grid grid-cols-4 gap-1.5">
-          <button
-            type="button"
-            onClick={() => onMoveLayer('front')}
-            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
-          >
-            <ArrowUpToLine className="h-3.5 w-3.5" /> En Öne
-          </button>
-          <button
-            type="button"
-            onClick={() => onMoveLayer('up')}
-            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
-          >
-            <ChevronUp className="h-3.5 w-3.5" /> Bir Öne
-          </button>
-          <button
-            type="button"
-            onClick={() => onMoveLayer('down')}
-            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
-          >
-            <ChevronDown className="h-3.5 w-3.5" /> Bir Arkaya
-          </button>
-          <button
-            type="button"
-            onClick={() => onMoveLayer('back')}
-            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
-          >
-            <ArrowDownToLine className="h-3.5 w-3.5" /> En Arkaya
-          </button>
-        </div>
-      </div>
-
-      {/* Boyut & Döndürme */}
-      <div className="space-y-3.5 rounded-3xl border border-cream-200 bg-white/90 p-3.5">
-        <div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-ink-700">Boyut</span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => onScaleItem(0.9)}
-                className="rounded-lg border border-cream-300 bg-cream-50 px-2 py-0.5 text-xs font-semibold hover:bg-cream-200"
-              >
-                −10%
-              </button>
-              <button
-                type="button"
-                onClick={() => onScaleItem(1.1)}
-                className="rounded-lg border border-cream-300 bg-cream-50 px-2 py-0.5 text-xs font-semibold hover:bg-cream-200"
-              >
-                +10%
-              </button>
-            </div>
-          </div>
-          {selected.type === 'text' ? (
-            <div className="mt-2 flex items-center gap-2">
-              <input
-                type="range"
-                min={14}
-                max={180}
-                value={selected.fontSize || 48}
-                onChange={(e) => onUpdateItem(selected.id, { fontSize: Number(e.target.value) })}
-                className="flex-1 accent-terra-500"
-              />
-              <span className="w-10 text-right text-xs tabular-nums text-ink-500">{selected.fontSize}px</span>
-            </div>
-          ) : (
-            <div className="mt-2 flex items-center gap-2">
-              <input
-                type="range"
-                min={40}
-                max={900}
-                value={Math.round(selected.width || 200)}
-                onChange={(e) => {
-                  const nextW = Number(e.target.value)
-                  const ratio = (selected.height || 200) / Math.max(1, selected.width || 200)
-                  onUpdateItem(selected.id, { width: nextW, height: Math.max(28, Math.round(nextW * ratio)) })
-                }}
-                className="flex-1 accent-terra-500"
-              />
-              <span className="w-12 text-right text-xs tabular-nums text-ink-500">{Math.round(selected.width)}px</span>
-            </div>
-          )}
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-ink-700">Döndürme</span>
-            <span className="tabular-nums text-ink-500">{normalizedRot}°</span>
-          </div>
-          <input
-            type="range"
-            min={-180}
-            max={180}
-            value={normalizedRot}
-            onChange={(e) => onUpdateItem(selected.id, { rotation: Number(e.target.value) })}
-            className="mt-1.5 w-full accent-terra-500"
-          />
-          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              onClick={() => onRotateItem(-15)}
-              className="flex items-center justify-center gap-1 rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs text-ink-700 hover:border-gold-400"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> -15°
-            </button>
-            <button
-              type="button"
-              onClick={() => onUpdateItem(selected.id, { rotation: 0 })}
-              className="rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs font-medium text-ink-700 hover:border-gold-400"
-            >
-              0° Sıfırla
-            </button>
-            <button
-              type="button"
-              onClick={() => onRotateItem(15)}
-              className="flex items-center justify-center gap-1 rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs text-ink-700 hover:border-gold-400"
-            >
-              <RotateCw className="h-3.5 w-3.5" /> +15°
-            </button>
-          </div>
-        </div>
-
-        {/* Gölge kontrolü */}
-        {selected.type !== 'slot' && (
-          <label className="flex cursor-pointer items-center justify-between border-t border-cream-200 pt-3 text-xs">
-            <span className="font-medium text-ink-700">Yumuşak Gölge</span>
-            <input
-              type="checkbox"
-              checked={selected.type === 'image' ? selected.shadow !== false : Boolean(selected.shadow)}
-              onChange={(e) => onUpdateItem(selected.id, { shadow: e.target.checked })}
-              className="h-4 w-4 accent-terra-500"
-            />
-          </label>
-        )}
-      </div>
-
-      {/* Görsel / Çerçeve Özel Kontrolleri */}
+    <div className="space-y-4 pb-6">
+      {/* Görsel / Çerçeve Hizalama ve Sabit Çerçeve Notu EN ÜSTTE (hemen erişilebilir!) */}
       {(selected.type === 'image' || selected.type === 'slot') && (
         <div className="space-y-3 rounded-3xl border border-cream-200 bg-white/90 p-3.5">
+          <div className="rounded-2xl border border-gold-300/80 bg-gold-100/40 px-3 py-2 text-xs leading-relaxed text-ink-700">
+            <strong className="text-plum-800">📌 Not:</strong> Çerçeve boyutu sabittir ve büyümez. Fotoğrafınız bu sabit
+            alana sığacak şekilde yerleşir.
+          </div>
+
+          {selected.type === 'image' && (
+            <InteractivePhotoCropper item={selected} onUpdateItem={onUpdateItem} />
+          )}
+
           <button type="button" onClick={onReplacePhoto} className="btn-ghost w-full py-2 text-xs">
             {selected.type === 'slot' ? (
               <>
@@ -520,7 +468,7 @@ function PropertiesTab({
                 <input
                   type="color"
                   className="absolute inset-0 cursor-pointer opacity-0"
-                  value={selected.fill || '#281e1c'}
+                  value={selected.fill || '#2a2438'}
                   onChange={(e) => onUpdateItem(selected.id, { fill: e.target.value })}
                   aria-label="Özel renk"
                 />
@@ -551,6 +499,175 @@ function PropertiesTab({
           </div>
         </div>
       )}
+
+      {/* Boyut & Döndürme (Şablon çerçevelerinde boyut sabit tutulur) */}
+      <div className="space-y-3.5 rounded-3xl border border-cream-200 bg-white/90 p-3.5">
+        {!isFixedSlotFrame && (
+          <div>
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-ink-700">Boyut</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onScaleItem(0.9)}
+                  className="rounded-lg border border-cream-300 bg-cream-50 px-2 py-0.5 text-xs font-semibold hover:bg-cream-200"
+                >
+                  −10%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onScaleItem(1.1)}
+                  className="rounded-lg border border-cream-300 bg-cream-50 px-2 py-0.5 text-xs font-semibold hover:bg-cream-200"
+                >
+                  +10%
+                </button>
+              </div>
+            </div>
+            {selected.type === 'text' ? (
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  type="range"
+                  min={14}
+                  max={180}
+                  value={selected.fontSize || 48}
+                  onChange={(e) => onUpdateItem(selected.id, { fontSize: Number(e.target.value) })}
+                  className="flex-1 accent-terra-500"
+                />
+                <span className="w-10 text-right text-xs tabular-nums text-ink-500">{selected.fontSize}px</span>
+              </div>
+            ) : (
+              <div className="mt-2 flex items-center gap-2">
+                <input
+                  type="range"
+                  min={40}
+                  max={900}
+                  value={Math.round(selected.width || 200)}
+                  onChange={(e) => {
+                    const nextW = Number(e.target.value)
+                    const ratio = (selected.height || 200) / Math.max(1, selected.width || 200)
+                    onUpdateItem(selected.id, { width: nextW, height: Math.max(28, Math.round(nextW * ratio)) })
+                  }}
+                  className="flex-1 accent-terra-500"
+                />
+                <span className="w-12 text-right text-xs tabular-nums text-ink-500">{Math.round(selected.width)}px</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-ink-700">Döndürme</span>
+            <span className="tabular-nums text-ink-500">{normalizedRot}°</span>
+          </div>
+          <input
+            type="range"
+            min={-180}
+            max={180}
+            value={normalizedRot}
+            onChange={(e) => onUpdateItem(selected.id, { rotation: Number(e.target.value) })}
+            className="mt-1.5 w-full accent-terra-500"
+          />
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onRotateItem(-15)}
+              className="flex items-center justify-center gap-1 rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs text-ink-700 hover:border-gold-400"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> -15°
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateItem(selected.id, { rotation: 0 })}
+              className="rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs font-medium text-ink-700 hover:border-gold-400"
+            >
+              0° Sıfırla
+            </button>
+            <button
+              type="button"
+              onClick={() => onRotateItem(15)}
+              className="flex items-center justify-center gap-1 rounded-xl border border-cream-200 bg-cream-50 py-1.5 text-xs text-ink-700 hover:border-gold-400"
+            >
+              <RotateCw className="h-3.5 w-3.5" /> +15°
+            </button>
+          </div>
+        </div>
+
+        {selected.type !== 'slot' && (
+          <label className="flex cursor-pointer items-center justify-between border-t border-cream-200 pt-3 text-xs">
+            <span className="font-medium text-ink-700">Yumuşak Gölge</span>
+            <input
+              type="checkbox"
+              checked={selected.type === 'image' ? selected.shadow !== false : Boolean(selected.shadow)}
+              onChange={(e) => onUpdateItem(selected.id, { shadow: e.target.checked })}
+              className="h-4 w-4 accent-terra-500"
+            />
+          </label>
+        )}
+      </div>
+
+      {/* Katman Sırası & Sil/Çoğalt */}
+      <div className="rounded-3xl border border-cream-200 bg-white/90 p-3.5">
+        <div className="flex items-center justify-between">
+          <span className="rounded-full bg-gold-100 px-2.5 py-0.5 text-xs font-semibold text-plum-800">
+            {typeLabel}
+          </span>
+          <div className="flex items-center gap-1">
+            {!isFixedSlotFrame && (
+              <button
+                type="button"
+                onClick={onDuplicate}
+                className="icon-btn h-8 w-8"
+                title="Çoğalt"
+                aria-label="Çoğalt"
+              >
+                <Copy className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onDelete}
+              className="icon-btn h-8 w-8 text-red-600 hover:bg-red-50"
+              title="Sil"
+              aria-label="Sil"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <p className="mt-3 text-[11px] font-medium text-ink-500">Katman Sırası</p>
+        <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+          <button
+            type="button"
+            onClick={() => onMoveLayer('front')}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
+          >
+            <ArrowUpToLine className="h-3.5 w-3.5" /> En Öne
+          </button>
+          <button
+            type="button"
+            onClick={() => onMoveLayer('up')}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
+          >
+            <ChevronUp className="h-3.5 w-3.5" /> Bir Öne
+          </button>
+          <button
+            type="button"
+            onClick={() => onMoveLayer('down')}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
+          >
+            <ChevronDown className="h-3.5 w-3.5" /> Bir Arkaya
+          </button>
+          <button
+            type="button"
+            onClick={() => onMoveLayer('back')}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-cream-200 bg-cream-50 py-2 text-[10px] font-medium text-ink-700 hover:border-gold-400"
+          >
+            <ArrowDownToLine className="h-3.5 w-3.5" /> En Arkaya
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -560,11 +677,10 @@ function PropertiesTab({
 /* ------------------------------------------------------------------ */
 
 function LayersTab({ items, selectedId, onSelect, onMoveItemById, onDeleteById }) {
-  // Üstteki katman listede en üstte görünsün
   const reversed = [...items].reverse()
 
   return (
-    <div className="no-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto pb-4">
+    <div className="space-y-1.5 pb-6">
       {reversed.length === 0 ? (
         <p className="py-8 text-center text-xs text-ink-500">Tuvalde henüz öğe yok.</p>
       ) : (
@@ -632,7 +748,7 @@ function LayersTab({ items, selectedId, onSelect, onMoveItemById, onDeleteById }
 }
 
 /* ------------------------------------------------------------------ */
-/*  Ana Sağ Panel Bileşeni (Masaüstü Sidebar + Mobil Çekmece)          */
+/*  Ana Sağ Panel Bileşeni (Masaüstü Sidebar + Mobil Kaydırılabilir Sheet) */
 /* ------------------------------------------------------------------ */
 
 export default function WishDrawer({
@@ -673,8 +789,8 @@ export default function WishDrawer({
         { id: 'wishes', label: `Dilek (${wishes.length})`, icon: ListChecks },
       ]
 
-  const content = (
-    <div className="flex h-full min-h-0 flex-col">
+  const headerAndTabs = (
+    <div className="shrink-0">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
           <h2 className="font-serif text-xl font-semibold leading-tight text-ink-900">
@@ -688,7 +804,7 @@ export default function WishDrawer({
               : tab === 'layers'
                 ? 'Seçmek ve sıralamak için katmanlara dokun'
                 : selected
-                  ? 'Seçili öğeyi özelleştir'
+                  ? 'Seçili öğeyi hizala ve özelleştir'
                   : 'Tuval yönü ve hızlı araçlar'}
           </p>
         </div>
@@ -698,7 +814,7 @@ export default function WishDrawer({
       </div>
 
       {!readOnly && (
-        <div className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-cream-200/80 p-1 text-xs font-medium">
+        <div className="mb-3 grid grid-cols-3 gap-1 rounded-2xl bg-cream-200/80 p-1 text-xs font-medium">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               type="button"
@@ -714,7 +830,14 @@ export default function WishDrawer({
           ))}
         </div>
       )}
+    </div>
+  )
 
+  const scrollableBody = (
+    <div
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5"
+      style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
+    >
       {tab === 'wishes' && (
         <WishListTab
           wishes={wishes}
@@ -805,11 +928,12 @@ export default function WishDrawer({
       {/* Masaüstü: açık sağ kenar çubuğu */}
       {open && (
         <aside className="z-20 hidden h-full min-h-0 w-[340px] shrink-0 flex-col border-l border-cream-200 bg-cream-50/95 p-4 backdrop-blur-md lg:flex">
-          {content}
+          {headerAndTabs}
+          {scrollableBody}
         </aside>
       )}
 
-      {/* Mobil & Tablet: Aşağıdan Yukarı Açılan Modern Bottom Sheet (alt navigasyon çubuğunun üstünde) */}
+      {/* Mobil & Tablet: Kesin yükseklikli (h-[70dvh]), iOS Safari'de %100 pürüzsüz kaydırılabilir Bottom Sheet */}
       <div className={`fixed inset-0 z-30 lg:hidden ${open ? '' : 'pointer-events-none'}`}>
         <div
           className={`absolute inset-0 bg-ink-900/30 backdrop-blur-[2px] transition-opacity duration-200 ${
@@ -818,14 +942,15 @@ export default function WishDrawer({
           onClick={onClose}
         />
         <div
-          className={` absolute inset-x-0 flex max-h-[68dvh] flex-col rounded-t-3xl border-t border-white/90 bg-cream-50/95 px-4 pb-4 pt-2.5 shadow-[0_-18px_48px_-12px_rgba(116,96,178,0.3)] backdrop-blur-2xl transition-transform duration-300 ${
+          className={`absolute inset-x-0 flex h-[70dvh] max-h-[600px] flex-col rounded-t-3xl border-t border-white/90 bg-cream-50/98 px-4 pb-2 pt-2.5 shadow-[0_-18px_48px_-12px_rgba(116,96,178,0.3)] backdrop-blur-2xl transition-transform duration-300 landscape:h-[80dvh] ${
             readOnly
-              ? 'bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))]'
+              ? 'bottom-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
               : 'bottom-[calc(3.9rem+env(safe-area-inset-bottom))]'
           } ${open ? 'translate-y-0' : 'translate-y-[115%]'}`}
         >
           <div className="mx-auto mb-2 h-1.5 w-11 shrink-0 rounded-full bg-cream-300/90" />
-          <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
+          {headerAndTabs}
+          {scrollableBody}
         </div>
       </div>
     </>

@@ -7,16 +7,16 @@ import { searchUnsplash, trackUnsplashDownload, isUnsplashConfigured } from '../
 import { useToast } from '../../context/ToastContext'
 
 const DEFAULT_SUGGESTIONS = [
-  'seyahat',
-  'estetik kahve',
-  'deniz',
-  'kitap',
+  'coffee',
+  'nature',
+  'minimal',
+  'aesthetic',
+  'travel',
+  'ocean',
+  'books',
   'pilates',
-  'barselona',
-  'mezuniyet',
-  'çiçek',
-  'sabah rutini',
-  'sanat',
+  'flowers',
+  'sunset',
 ]
 
 const RECENT_STORAGE_KEY = 'zk_unsplash_recent_v1'
@@ -66,11 +66,16 @@ export default function PhotoPanel({ userId, boardId, onPick, target, frame, set
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
+      <div className="rounded-2xl border border-gold-300/80 bg-white/85 px-3.5 py-2.5 text-xs leading-relaxed text-ink-700">
+        <strong className="text-plum-800">📌 Not:</strong> Çerçeve boyutu sabittir ve büyümez. Fotoğrafınız bu sabit alana
+        sığacak şekilde yerleşir; ekledikten sonra fotoğrafı sürükleyerek çerçeve içinde konumlandırabilirsiniz.
+      </div>
+
       {target && (
         <div className="rounded-2xl bg-terra-500/10 px-3 py-2 text-xs font-medium text-terra-600">
           {target.type === 'slot'
-            ? 'Seçtiğin fotoğraf çerçeveye yerleşecek.'
+            ? 'Seçtiğin fotoğraf seçili çerçeveye yerleşecek.'
             : 'Seçtiğin fotoğraf mevcut görselin yerini alacak.'}
         </div>
       )}
@@ -296,7 +301,7 @@ function UnsplashSearch({ onPick }) {
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-300" />
         <input
           className="input pl-10 pr-22 text-xs"
-          placeholder="Ör. Barselona, kahve, deniz, kitap…"
+          placeholder="Örn: coffee, nature, minimal, travel…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           enterKeyHint="search"
@@ -318,6 +323,12 @@ function UnsplashSearch({ onPick }) {
           Ara
         </button>
       </form>
+
+      <div className="rounded-2xl border border-terra-400/35 bg-terra-400/10 px-3 py-2 text-xs leading-relaxed text-ink-700">
+        <strong className="text-terra-600">💡 İpucu:</strong> Daha iyi sonuçlar için aramalarınızı{' '}
+        <strong className="text-ink-900">İngilizce</strong> yapın (örn: <code className="rounded bg-white/80 px-1">coffee</code>,{' '}
+        <code className="rounded bg-white/80 px-1">nature</code>, <code className="rounded bg-white/80 px-1">minimal</code>).
+      </div>
 
       {/* Geçmiş Aramalar (Tekli × ile Silme ve Tümünü Temizle) */}
       {recentSearches.length > 0 && (

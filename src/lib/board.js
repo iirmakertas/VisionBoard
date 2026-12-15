@@ -49,6 +49,9 @@ export function newImageItem({
     frame,
     shadow: true,
     caption: '',
+    cropX: 0.5,
+    cropY: 0.5,
+    cropScale: 1,
     ...extra,
   }
 }
@@ -280,7 +283,7 @@ export function reorientItems(items, fromOrientation, toOrientation) {
   }))
 }
 
-// Boş bir şablon çerçevesine fotoğraf yerleştir
+// Boş bir şablon çerçevesine fotoğraf yerleştir (çerçeve boyutu sabit korunur)
 export function fillSlot(slot, { src, source, credit }) {
   return {
     id: uid(),
@@ -291,8 +294,12 @@ export function fillSlot(slot, { src, source, credit }) {
     height: slot.height,
     rotation: slot.rotation,
     frame: slot.frame || 'plain',
+    fromSlot: true,
     shadow: true,
     caption: '',
+    cropX: 0.5,
+    cropY: 0.5,
+    cropScale: 1,
     src,
     source,
     credit: credit || null,

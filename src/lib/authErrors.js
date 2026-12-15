@@ -81,6 +81,18 @@ export function extractUrlAuthError() {
 }
 
 /**
+ * URL'de şifre sıfırlama (PASSWORD_RECOVERY) geri dönüşü olup olmadığını kontrol eder.
+ */
+export function hasPasswordRecoveryParams() {
+  if (typeof window === 'undefined') return false
+  const search = new URLSearchParams(window.location.search)
+  const rawHash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash
+  const hashQuery = rawHash.includes('?') ? rawHash.slice(rawHash.indexOf('?') + 1) : rawHash
+  const hash = new URLSearchParams(hashQuery)
+  return search.get('type') === 'recovery' || hash.get('type') === 'recovery'
+}
+
+/**
  * URL'de aktif bir OAuth / magic link geri dönüş parametresi olup olmadığını kontrol eder.
  */
 export function hasOAuthCallbackParams() {

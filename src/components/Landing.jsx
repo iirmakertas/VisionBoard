@@ -124,37 +124,36 @@ export default function Landing() {
       </header>
 
       {/* Hero Bölümü */}
-      <main className="relative mx-auto max-w-6xl px-5 pb-14 pt-4 sm:px-8 lg:pt-8">
-        <div className="grid items-center gap-12 lg:grid-cols-12">
+      <main className="relative mx-auto max-w-6xl px-5 pb-12 pt-2 sm:px-8 lg:pt-8">
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
           <section className="animate-fade-up text-center lg:col-span-6 lg:text-left">
-            <span className="chrome-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide text-plum-800">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-terra-500" /> ✦ 2027 Dijital Vizyon Panosu &amp; Zaman Kapsülü ✧
+            <span className="chrome-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-semibold tracking-wide text-plum-800">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-terra-500" /> ✦ 2027 Dijital Vizyon Panosu ✧
             </span>
 
-            <h1 className="mt-6 font-serif text-5xl leading-[1.03] tracking-tight text-ink-900 sm:text-6xl lg:text-[4.4rem]">
+            <h1 className="mt-4 font-serif text-4xl leading-[1.06] tracking-tight text-ink-900 sm:mt-5 sm:text-5xl lg:text-[4.1rem]">
               2027 Hayallerini <em className="italic text-terra-500">Tasarla</em>,
               <br />
-              Mühürle &amp; <em className="italic text-plum-700">Yıl Sonunda Aç</em> ✦
+              <em className="italic text-plum-700">Yıl Sonuna Kilitle</em> ✦
             </h1>
 
-            <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-ink-500 sm:text-lg lg:mx-0">
-              Saten fiyonklar, gümüş yıldızlar, tatlı hayvan çıkartmaları ve polaroid karelerle rüya panonu oluştur.
-              Kapsülünü kilitlediğinde <strong className="font-semibold text-ink-700">{UNLOCK_LABEL}</strong> gecesine
-              dek gizli kalır.
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-ink-500 sm:mt-4 sm:text-base lg:mx-0">
+              Vizyon panonu ve dileklerini oluştur; <strong className="font-semibold text-ink-700">{UNLOCK_LABEL}</strong>{' '}
+              gecesi açılmak üzere mühürle.
             </p>
 
-            <div className="mt-8 flex flex-col items-center gap-3.5 sm:flex-row sm:justify-center lg:justify-start">
+            <div className="mt-6 flex flex-col items-center gap-2.5 sm:mt-7 sm:flex-row sm:justify-center lg:justify-start">
               <button
-                className="btn-accent w-full px-8 py-4 text-base sm:w-auto"
+                className="btn-accent w-full px-7 py-3.5 text-sm sm:w-auto sm:text-base"
                 onClick={() => setAuthMode('signup')}
               >
-                ✦ Panomu Tasarlamaya Başla <ArrowRight className="h-4 w-4" />
+                ✦ Panomu Oluştur <ArrowRight className="h-4 w-4" />
               </button>
               <button
-                className="btn-ghost w-full px-7 py-4 text-base sm:w-auto"
+                className="btn-ghost w-full px-6 py-3.5 text-sm sm:w-auto sm:text-base"
                 onClick={() => setAuthMode('signin')}
               >
-                Panoma Devam Et ✧
+                Giriş Yap ✧
               </button>
             </div>
           </section>
@@ -239,7 +238,7 @@ export default function Landing() {
         </div>
 
         {/* ODAK NOKTASI: Büyük Buzlu Cam & Gümüş Krom Geri Sayım Vitrini */}
-        <section className="animate-fade-up relative mx-auto mt-14 max-w-4xl sm:mt-20">
+        <section className="animate-fade-up relative mx-auto mt-10 max-w-4xl sm:mt-16">
           <img
             src="/stickers/bow-pink.svg"
             alt=""

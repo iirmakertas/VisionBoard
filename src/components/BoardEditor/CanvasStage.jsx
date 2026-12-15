@@ -6,17 +6,27 @@ import { getBackgroundPattern, hasNotebookMargin, renderAuraY2KCanvas, renderCus
 
 const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
+const clamp01 = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0.5))
+
 /* ---------- ortak yardımcılar ---------- */
 
-function coverCrop(img, w, h) {
-  if (!img) return undefined
-  const s = Math.max(w / img.width, h / img.height)
-  const cw = w / s
-  const ch = h / s
-  return { x: (img.width - cw) / 2, y: (img.height - ch) / 2, width: cw, height: ch }
+export function coverCrop(img, w, h, cropX = 0.5, cropY = 0.5, cropScale = 1) {
+  if (!img || !img.width || !img.height) return undefined
+  const baseScale = Math.max(w / img.width, h / img.height)
+  const zoom = Math.max(1, Number(cropScale) || 1)
+  const cw = Math.max(1, w / (baseScale * zoom))
+  const ch = Math.max(1, h / (baseScale * zoom))
+  const maxX = Math.max(0, img.width - cw)
+  const maxY = Math.max(0, img.height - ch)
+  return {
+    x: maxX * clamp01(cropX),
+    y: maxY * clamp01(cropY),
+    width: cw,
+    height: ch,
+  }
 }
 
-function useCommonHandlers(item, { readOnly, onSelect, onChange, registerNode }) {
+function useCommonHandlers(item, { readOnly, selectedId, onSelect, onChange, onEditText, registerNode, isCropEditing }) {
   const refCb = useCallback(
     (node) => {
       registerNode(item.id, node)
@@ -31,29 +41,47 @@ function useCommonHandlers(item, { readOnly, onSelect, onChange, registerNode })
     x: item.x,
     y: item.y,
     rotation: item.rotation || 0,
-    draggable: !readOnly,
-    onClick: () => !readOnly && onSelect(item.id),
-    onTap: () => !readOnly && onSelect(item.id),
+    draggable: !readOnly && !isCropEditing,
+    onClick: () => {
+      if (readOnly) return
+      if (item.type === 'text' && selectedId === item.id) {
+        onEditText?.(item.id)
+      } else {
+        onSelect(item.id)
+      }
+    },
+    onTap: () => {
+      if (readOnly) return
+      if (item.type === 'text' && selectedId === item.id) {
+        onEditText?.(item.id)
+      } else {
+        onSelect(item.id)
+      }
+    },
     onMouseDown: () => !readOnly && onSelect(item.id),
     onTouchStart: (e) => {
       if (e.evt?.touches?.length > 1) return
       if (!readOnly) onSelect(item.id)
     },
     onDragStart: (e) => {
-      if (e.evt?.touches?.length > 1) {
+      if (e.evt?.touches?.length > 1 || isCropEditing) {
         e.target.stopDrag()
         return
       }
       if (!readOnly) onSelect(item.id)
     },
     onDragMove: (e) => {
-      if (e.evt?.touches?.length > 1) {
+      if (e.evt?.touches?.length > 1 || isCropEditing) {
         e.target.stopDrag()
       }
     },
-    onDragEnd: (e) => onChange(item.id, { x: Math.round(e.target.x()), y: Math.round(e.target.y()) }),
+    onDragEnd: (e) => {
+      if (!isCropEditing) {
+        onChange(item.id, { x: Math.round(e.target.x()), y: Math.round(e.target.y()) })
+      }
+    },
     onMouseEnter: (e) => {
-      if (!readOnly) e.target.getStage().container().style.cursor = 'move'
+      if (!readOnly) e.target.getStage().container().style.cursor = isCropEditing ? 'grab' : 'move'
     },
     onMouseLeave: (e) => {
       e.target.getStage().container().style.cursor = 'default'
@@ -81,19 +109,87 @@ function bakeTransform(node, item, onChange, { text = false } = {}) {
 
 /* ---------- öğeler ---------- */
 
-function ImageItem({ item, ...ctx }) {
+function ImageItem({ item, cropEditId, onToggleCropEdit, ...ctx }) {
   const [img, status] = useImage(item.src)
   const [tapeImg] = useImage('/stickers/washi-lilac.svg')
-  const common = useCommonHandlers(item, ctx)
+  const isCropEditing = !ctx.readOnly && cropEditId === item.id
+  const common = useCommonHandlers(item, { ...ctx, isCropEditing })
+  const panDragRef = useRef(null)
+
   const { width: w, height: h, frame = 'polaroid' } = item
   const hasShadow = item.shadow !== false
 
   const isPolaroid = frame === 'polaroid'
   const isPlain = frame === 'plain' || frame === 'taped'
-  const pad = isPolaroid ? Math.max(8, Math.min(16, Math.round(w * 0.05))) : isPlain ? Math.max(5, Math.min(10, Math.round(w * 0.035))) : 0
+  const pad = isPolaroid
+    ? Math.max(8, Math.min(16, Math.round(w * 0.05)))
+    : isPlain
+      ? Math.max(5, Math.min(10, Math.round(w * 0.035)))
+      : 0
   const bottom = isPolaroid ? Math.max(28, Math.min(62, Math.round(h * 0.17))) : pad
   const iw = Math.max(1, w - pad * 2)
   const ih = Math.max(1, h - pad - bottom)
+
+  // Çerçeve içinde doğrudan parmakla/fareyle fotoğraf kaydırma (pan)
+  const startCropPan = (e) => {
+    if (!isCropEditing || !img) return
+    if (e.evt?.touches?.length > 1) return
+    e.cancelBubble = true
+    const stage = e.target.getStage()
+    const pos = stage?.getPointerPosition()
+    if (!pos) return
+    panDragRef.current = {
+      startX: pos.x,
+      startY: pos.y,
+      cropX: clamp01(item.cropX ?? 0.5),
+      cropY: clamp01(item.cropY ?? 0.5),
+    }
+  }
+
+  const moveCropPan = (e) => {
+    if (!isCropEditing || !panDragRef.current || !img) return
+    if (e.evt?.touches?.length > 1) {
+      panDragRef.current = null
+      return
+    }
+    e.cancelBubble = true
+    e.evt?.preventDefault?.()
+    const stage = e.target.getStage()
+    const pos = stage?.getPointerPosition()
+    if (!pos) return
+
+    const stageScale = stage.scaleX() || 1
+    // Ekran piksel farkını tuval ve öğe döndürme açısına göre yerel eksene çevir
+    const rawDx = (pos.x - panDragRef.current.startX) / stageScale
+    const rawDy = (pos.y - panDragRef.current.startY) / stageScale
+    const rad = (-(item.rotation || 0) * Math.PI) / 180
+    const localDx = rawDx * Math.cos(rad) - rawDy * Math.sin(rad)
+    const localDy = rawDx * Math.sin(rad) + rawDy * Math.cos(rad)
+
+    const baseScale = Math.max(iw / img.width, ih / img.height)
+    const zoom = Math.max(1, Number(item.cropScale) || 1)
+    const cw = iw / (baseScale * zoom)
+    const ch = ih / (baseScale * zoom)
+    const maxX = Math.max(0, img.width - cw)
+    const maxY = Math.max(0, img.height - ch)
+
+    const patch = {}
+    if (maxX > 0.5) {
+      const deltaSrcX = -localDx / (baseScale * zoom)
+      patch.cropX = Number(clamp01(panDragRef.current.cropX + deltaSrcX / maxX).toFixed(4))
+    }
+    if (maxY > 0.5) {
+      const deltaSrcY = -localDy / (baseScale * zoom)
+      patch.cropY = Number(clamp01(panDragRef.current.cropY + deltaSrcY / maxY).toFixed(4))
+    }
+    if (Object.keys(patch).length > 0) {
+      ctx.onChange(item.id, patch)
+    }
+  }
+
+  const endCropPan = () => {
+    panDragRef.current = null
+  }
 
   return (
     <Group
@@ -102,6 +198,24 @@ function ImageItem({ item, ...ctx }) {
       height={h}
       offsetX={w / 2}
       offsetY={h / 2}
+      onDblClick={() => !ctx.readOnly && onToggleCropEdit?.(item.id)}
+      onDblTap={() => !ctx.readOnly && onToggleCropEdit?.(item.id)}
+      onMouseDown={(e) => {
+        common.onMouseDown?.(e)
+        startCropPan(e)
+      }}
+      onMouseMove={moveCropPan}
+      onMouseUp={endCropPan}
+      onMouseLeave={(e) => {
+        common.onMouseLeave?.(e)
+        endCropPan()
+      }}
+      onTouchStart={(e) => {
+        common.onTouchStart?.(e)
+        startCropPan(e)
+      }}
+      onTouchMove={moveCropPan}
+      onTouchEnd={endCropPan}
       onTransformEnd={(e) => bakeTransform(e.target, item, ctx.onChange)}
     >
       {frame !== 'none' && (
@@ -124,7 +238,7 @@ function ImageItem({ item, ...ctx }) {
           y={pad}
           width={iw}
           height={ih}
-          crop={coverCrop(img, iw, ih)}
+          crop={coverCrop(img, iw, ih, item.cropX, item.cropY, item.cropScale)}
           cornerRadius={isPlain ? 4 : frame === 'none' ? 6 : 0}
           shadowEnabled={frame === 'none' && hasShadow}
           shadowColor="#2e2018"
@@ -147,6 +261,47 @@ function ImageItem({ item, ...ctx }) {
           />
         </>
       )}
+
+      {/* Hizalama (Crop Pan) Modu Aktifken Parlak Kılavuz Çerçeve */}
+      {isCropEditing && (
+        <>
+          <Rect
+            x={pad}
+            y={pad}
+            width={iw}
+            height={ih}
+            stroke="#e374a4"
+            strokeWidth={3}
+            dash={[8, 6]}
+            listening={false}
+          />
+          <Line
+            points={[pad + iw / 3, pad, pad + iw / 3, pad + ih]}
+            stroke="rgba(255,255,255,0.65)"
+            strokeWidth={1.2}
+            listening={false}
+          />
+          <Line
+            points={[pad + (iw * 2) / 3, pad, pad + (iw * 2) / 3, pad + ih]}
+            stroke="rgba(255,255,255,0.65)"
+            strokeWidth={1.2}
+            listening={false}
+          />
+          <Line
+            points={[pad, pad + ih / 3, pad + iw, pad + ih / 3]}
+            stroke="rgba(255,255,255,0.65)"
+            strokeWidth={1.2}
+            listening={false}
+          />
+          <Line
+            points={[pad, pad + (ih * 2) / 3, pad + iw, pad + (ih * 2) / 3]}
+            stroke="rgba(255,255,255,0.65)"
+            strokeWidth={1.2}
+            listening={false}
+          />
+        </>
+      )}
+
       {isPolaroid && item.caption && (
         <Text
           x={pad}
@@ -231,8 +386,8 @@ function TextItem({ item, ...ctx }) {
       fill={item.fill}
       align={item.align || 'center'}
       lineHeight={1.15}
-      padding={10}
-      hitStrokeWidth={12}
+      padding={12}
+      hitStrokeWidth={14}
       shadowEnabled={Boolean(item.shadow)}
       shadowColor="rgba(40,30,28,0.28)"
       shadowBlur={10}
@@ -334,6 +489,8 @@ const CanvasStage = forwardRef(function CanvasStage(
     backgroundConfig,
     orientation = 'portrait',
     selectedId,
+    cropEditId = null,
+    onToggleCropEdit,
     onSelect,
     onChange,
     onSlotClick,
@@ -347,6 +504,7 @@ const CanvasStage = forwardRef(function CanvasStage(
   const trRef = useRef(null)
   const nodeRefs = useRef(new Map())
   const pinchRef = useRef(null)
+  const bgPanRef = useRef(null)
   const [scale, setScale] = useState(0.5)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -363,7 +521,6 @@ const CanvasStage = forwardRef(function CanvasStage(
     setPan({ x: 0, y: 0 })
   }, [])
 
-  // Kapsayıcıya sığacak şekilde ölçekle
   useLayoutEffect(() => {
     const el = wrapRef.current
     if (!el) return
@@ -378,23 +535,26 @@ const CanvasStage = forwardRef(function CanvasStage(
     return () => ro.disconnect()
   }, [boardW, boardH])
 
-  // Transformer'ı doğrudan referans haritası üzerinden seçili öğeye bağla
-  // (CSS.escape rakamla başlayan UUID'leri bozduğu için nodeRefs kullanıyoruz)
   const selected = items.find((i) => i.id === selectedId)
   useEffect(() => {
     const tr = trRef.current
     const stage = stageRef.current
     if (!tr || !stage) return
+    // Fotoğraf çerçeve içi kaydırma modundayken dış boyutlandırma tutamaçlarını gizle
+    if (cropEditId && cropEditId === selectedId) {
+      tr.nodes([])
+      tr.getLayer()?.batchDraw()
+      return
+    }
     let node = selectedId ? nodeRefs.current.get(selectedId) : null
     if (!node && selectedId) {
       node = stage.findOne((n) => n.id() === selectedId && n.name() === 'item')
     }
     tr.nodes(node && !readOnly ? [node] : [])
     tr.getLayer()?.batchDraw()
-  }, [selectedId, items, readOnly, orientation])
+  }, [selectedId, cropEditId, items, readOnly, orientation])
 
   useImperativeHandle(ref, () => ({
-    /** Transformer gizlenmiş halde tuvalin görüntüsünü verir. */
     exportDataURL(ratio = 1, mime = 'image/png') {
       const stage = stageRef.current
       const tr = trRef.current
@@ -406,42 +566,74 @@ const CanvasStage = forwardRef(function CanvasStage(
     },
   }))
 
-  const deselectIfEmpty = (e) => {
+  const handleBackgroundDown = (e) => {
     const t = e.target
-    if (t === t.getStage() || t.name() === 'background') onSelect(null)
+    if (t === t.getStage() || t.name() === 'background') {
+      onSelect(null)
+      // Yakınlaştırılmış tuvalde boş zeminden tek parmakla da tuvali kaydırabilsin
+      if (zoom > 1.02) {
+        const touch = e.evt?.touches?.[0]
+        const clientX = touch ? touch.clientX : e.evt?.clientX
+        const clientY = touch ? touch.clientY : e.evt?.clientY
+        if (typeof clientX === 'number') {
+          bgPanRef.current = { startX: clientX, startY: clientY, startPan: pan }
+        }
+      }
+    }
   }
 
-  // Mobil iki parmak yakınlaştırma (pinch-to-zoom) ve kaydırma
+  // Mobil iki parmak yakınlaştırma (pinch-to-zoom, 3x'e kadar) ve tek/iki parmak kaydırma
   const handleTouchMoveStage = (e) => {
     const touches = e.evt?.touches
-    if (!touches || touches.length !== 2) return
-    e.evt.preventDefault()
-    const [t1, t2] = [touches[0], touches[1]]
-    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
-    const midX = (t1.clientX + t2.clientX) / 2
-    const midY = (t1.clientY + t2.clientY) / 2
+    if (touches && touches.length === 2) {
+      e.evt.preventDefault()
+      bgPanRef.current = null
+      const [t1, t2] = [touches[0], touches[1]]
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+      const midX = (t1.clientX + t2.clientX) / 2
+      const midY = (t1.clientY + t2.clientY) / 2
 
-    if (!pinchRef.current) {
-      pinchRef.current = { startDist: dist, startZoom: zoom, startMidX: midX, startMidY: midY, startPan: pan }
+      if (!pinchRef.current) {
+        pinchRef.current = { startDist: dist, startZoom: zoom, startMidX: midX, startMidY: midY, startPan: pan }
+        return
+      }
+      const nextZoom = Math.min(3, Math.max(1, (dist / pinchRef.current.startDist) * pinchRef.current.startZoom))
+      setZoom(nextZoom)
+      if (nextZoom <= 1.02) {
+        setPan({ x: 0, y: 0 })
+      } else {
+        setPan({
+          x: pinchRef.current.startPan.x + (midX - pinchRef.current.startMidX),
+          y: pinchRef.current.startPan.y + (midY - pinchRef.current.startMidY),
+        })
+      }
       return
     }
-    const nextZoom = Math.min(2.4, Math.max(1, (dist / pinchRef.current.startDist) * pinchRef.current.startZoom))
-    setZoom(nextZoom)
-    if (nextZoom <= 1.02) {
-      setPan({ x: 0, y: 0 })
-    } else {
+
+    if (touches && touches.length === 1 && bgPanRef.current && zoom > 1.02) {
+      e.evt.preventDefault()
+      const t1 = touches[0]
       setPan({
-        x: pinchRef.current.startPan.x + (midX - pinchRef.current.startMidX),
-        y: pinchRef.current.startPan.y + (midY - pinchRef.current.startMidY),
+        x: bgPanRef.current.startPan.x + (t1.clientX - bgPanRef.current.startX),
+        y: bgPanRef.current.startPan.y + (t1.clientY - bgPanRef.current.startY),
       })
     }
   }
 
-  const handleTouchEndStage = () => {
-    pinchRef.current = null
+  const handleMouseMoveStage = (e) => {
+    if (bgPanRef.current && zoom > 1.02 && e.evt) {
+      setPan({
+        x: bgPanRef.current.startPan.x + (e.evt.clientX - bgPanRef.current.startX),
+        y: bgPanRef.current.startPan.y + (e.evt.clientY - bgPanRef.current.startY),
+      })
+    }
   }
 
-  // Arka plan: hazır doku ya da özel yüklenen görsel (cover + blur + opacity)
+  const handlePointerEndStage = () => {
+    pinchRef.current = null
+    bgPanRef.current = null
+  }
+
   const isCustomBg = backgroundConfig?.type === 'custom' && Boolean(backgroundConfig?.customSrc)
   const [customBgImg] = useImage(isCustomBg ? backgroundConfig.customSrc : null)
   const bgOpacity = typeof backgroundConfig?.opacity === 'number' ? backgroundConfig.opacity : 1
@@ -468,9 +660,10 @@ const CanvasStage = forwardRef(function CanvasStage(
     return renderCustomBackgroundCanvas(pattern, boardW, boardH, bgBlur)
   }, [isCustomBg, isAuraPreset, auraCanvas, pattern, boardW, boardH, bgBlur])
 
-  const ctx = { readOnly, onSelect, onChange, onEditText, registerNode }
+  const ctx = { readOnly, selectedId, onSelect, onChange, onEditText, registerNode }
   const isText = selected?.type === 'text'
-  const isImageLike = selected?.type === 'image' || selected?.type === 'slot'
+  // Şablon çerçevesinden gelen fotoğrafların çerçeve boyutu sabit kalsın (kullanıcı yanlışlıkla çerçeveyi sündürmesin)
+  const isFreeResizableImage = (selected?.type === 'image' && !selected?.fromSlot) || false
 
   return (
     <div
@@ -485,7 +678,10 @@ const CanvasStage = forwardRef(function CanvasStage(
         style={{
           width: boardW * scale,
           height: boardH * scale,
-          transform: zoom !== 1 || pan.x !== 0 || pan.y !== 0 ? `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` : undefined,
+          transform:
+            zoom !== 1 || pan.x !== 0 || pan.y !== 0
+              ? `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`
+              : undefined,
           transformOrigin: 'center center',
         }}
       >
@@ -495,13 +691,14 @@ const CanvasStage = forwardRef(function CanvasStage(
           height={boardH * scale}
           scaleX={scale}
           scaleY={scale}
-          onMouseDown={deselectIfEmpty}
-          onTouchStart={deselectIfEmpty}
+          onMouseDown={handleBackgroundDown}
+          onMouseMove={handleMouseMoveStage}
+          onMouseUp={handlePointerEndStage}
+          onTouchStart={handleBackgroundDown}
           onTouchMove={handleTouchMoveStage}
-          onTouchEnd={handleTouchEndStage}
+          onTouchEnd={handlePointerEndStage}
         >
           <Layer>
-            {/* Opaklık düşürüldüğünde alttan süt beyazı zemin görünsün */}
             <Rect name="background" width={boardW} height={boardH} fill="#fcfbff" />
 
             {isCustomBg && customBgCanvas ? (
@@ -555,7 +752,16 @@ const CanvasStage = forwardRef(function CanvasStage(
           </Layer>
           <Layer>
             {items.map((item) => {
-              if (item.type === 'image') return <ImageItem key={item.id} item={item} {...ctx} />
+              if (item.type === 'image')
+                return (
+                  <ImageItem
+                    key={item.id}
+                    item={item}
+                    cropEditId={cropEditId}
+                    onToggleCropEdit={onToggleCropEdit}
+                    {...ctx}
+                  />
+                )
               if (item.type === 'sticker') return <StickerItem key={item.id} item={item} {...ctx} />
               if (item.type === 'text') return <TextItem key={item.id} item={item} {...ctx} />
               if (item.type === 'slot')
@@ -564,21 +770,24 @@ const CanvasStage = forwardRef(function CanvasStage(
             })}
             <Transformer
               ref={trRef}
-              rotateEnabled
-              keepRatio={!isImageLike}
+              rotateEnabled={!selected?.fromSlot}
+              resizeEnabled={!selected?.fromSlot}
+              keepRatio={!isFreeResizableImage}
               enabledAnchors={
-                isImageLike
-                  ? [
-                      'top-left',
-                      'top-center',
-                      'top-right',
-                      'middle-left',
-                      'middle-right',
-                      'bottom-left',
-                      'bottom-center',
-                      'bottom-right',
-                    ]
-                  : ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+                selected?.fromSlot
+                  ? []
+                  : isFreeResizableImage
+                    ? [
+                        'top-left',
+                        'top-center',
+                        'top-right',
+                        'middle-left',
+                        'middle-right',
+                        'bottom-left',
+                        'bottom-center',
+                        'bottom-right',
+                      ]
+                    : ['top-left', 'top-right', 'bottom-left', 'bottom-right']
               }
               anchorSize={isCoarse ? 22 : 12}
               anchorCornerRadius={isCoarse ? 11 : 6}
@@ -598,28 +807,33 @@ const CanvasStage = forwardRef(function CanvasStage(
         </Stage>
       </div>
 
-      {/* Yakınlaştırma Kontrolü (özellikle mobil/dokunmatik için rahat düzenleme) */}
+      {/* Kompakt Yakınlaştırma Kontrolü (özellikle mobilde ve yatay şablonda rahat düzenleme için) */}
       {!readOnly && (
-        <div className="chrome-pill absolute bottom-2 right-2 z-10 flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold text-ink-700 shadow-softer">
+        <div className="chrome-pill absolute bottom-2 right-2 z-10 flex items-center gap-0.5 rounded-full px-2 py-1 text-xs font-semibold text-ink-700 shadow-softer">
           <button
             type="button"
             onClick={() => {
-              const z = Math.max(1, Number((zoom - 0.25).toFixed(2)))
+              const z = Math.max(1, Number((zoom - 0.3).toFixed(2)))
               setZoom(z)
               if (z === 1) setPan({ x: 0, y: 0 })
             }}
-            className="px-1.5 py-0.5 hover:text-terra-600"
+            className="px-1.5 py-0.5 text-sm leading-none hover:text-terra-600"
             aria-label="Uzaklaştır"
           >
             −
           </button>
-          <button type="button" onClick={resetZoom} className="px-1 tabular-nums hover:text-terra-600" title="Yakınlaştırmayı sıfırla">
+          <button
+            type="button"
+            onClick={resetZoom}
+            className="px-1.5 tabular-nums hover:text-terra-600"
+            title="Ekrana sığdır"
+          >
             %{Math.round(zoom * 100)}
           </button>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(2.25, Number((z + 0.25).toFixed(2))))}
-            className="px-1.5 py-0.5 hover:text-terra-600"
+            onClick={() => setZoom((z) => Math.min(3, Number((z + 0.3).toFixed(2))))}
+            className="px-1.5 py-0.5 text-sm leading-none hover:text-terra-600"
             aria-label="Yakınlaştır"
           >
             +

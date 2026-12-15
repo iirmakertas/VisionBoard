@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { extractUrlAuthError, hasOAuthCallbackParams } from './authErrors'
+import { extractUrlAuthError, hasOAuthCallbackParams, hasPasswordRecoveryParams } from './authErrors'
 
 const clean = (v) => (typeof v === 'string' ? v.trim().replace(/^['"]|['"]$/g, '') : '')
 
@@ -10,6 +10,7 @@ const anonKey = clean(import.meta.env.VITE_SUPABASE_ANON_KEY)
 // (GoTrueClient detectSessionInUrl sırasında URL'yi kendisi temizleyebildiği için).
 let capturedUrlAuthError = extractUrlAuthError()
 export const initialHasOAuthCallback = hasOAuthCallbackParams()
+export const initialIsPasswordRecovery = hasPasswordRecoveryParams()
 
 export function consumeUrlAuthError() {
   const err = capturedUrlAuthError || extractUrlAuthError()

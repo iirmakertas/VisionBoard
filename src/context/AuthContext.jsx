@@ -1,5 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { supabase, consumeUrlAuthError, initialHasOAuthCallback } from '../lib/supabase'
+import {
+  supabase,
+  consumeUrlAuthError,
+  initialHasOAuthCallback,
+  initialIsPasswordRecovery,
+} from '../lib/supabase'
 import { translateAuthError, hasOAuthCallbackParams } from '../lib/authErrors'
 import { useToast } from './ToastContext'
 
@@ -7,7 +12,8 @@ const AuthContext = createContext(null)
 
 function cleanAuthUrlIfNeeded() {
   if (typeof window === 'undefined') return
-  if (hasOAuthCallbackParams() || window.location.hash === '#') {
+  const search = new URLSearchParams(window.location.search)
+  if (hasOAuthCallbackParams() || search.get('type') === 'recovery' || window.location.hash === '#') {
     window.history.replaceState({}, '', window.location.pathname)
   }
 }
@@ -16,6 +22,7 @@ export function AuthProvider({ children }) {
   const toast = useToast()
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(initialIsPasswordRecovery)
   const shownErrorRef = useRef(false)
 
   const reportAuthError = useCallback(
@@ -28,7 +35,6 @@ export function AuthProvider({ children }) {
   )
 
   useEffect(() => {
-    // 1) URL'de ?error=... veya #error=... varsa yakala, Türkçe göster ve URL'yi temizle
     const urlError = consumeUrlAuthError()
     if (urlError) {
       reportAuthError(urlError)
@@ -50,13 +56,29 @@ export function AuthProvider({ children }) {
       }
     }
 
-    // 2) onAuthStateChange (INITIAL_SESSION, SIGNED_IN, TOKEN_REFRESHED, SIGNED_OUT)
     const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return
       setSession(nextSession)
 
-      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED') {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true)
         authEventReceived = true
+        cleanAuthUrlIfNeeded()
+        setLoading(false)
+        return
+      }
+
+      if (
+        event === 'INITIAL_SESSION' ||
+        event === 'SIGNED_IN' ||
+        event === 'SIGNED_OUT' ||
+        event === 'TOKEN_REFRESHED' ||
+        event === 'USER_UPDATED'
+      ) {
+        authEventReceived = true
+        if (event === 'SIGNED_OUT') {
+          setIsPasswordRecovery(false)
+        }
         if (nextSession || event === 'INITIAL_SESSION' || event === 'SIGNED_OUT') {
           cleanAuthUrlIfNeeded()
         }
@@ -64,7 +86,6 @@ export function AuthProvider({ children }) {
       }
     })
 
-    // 3) getSession() ile mevcut veya URL'den çözümlenen oturumu doğrula
     supabase.auth
       .getSession()
       .then(({ data, error }) => {
@@ -89,12 +110,11 @@ export function AuthProvider({ children }) {
         finishLoadingIfReady()
       })
 
-    // Güvenlik zaman aşımı: ağ takılırsa sonsuz yükleme ekranında kalmasın
     const safetyTimer = setTimeout(
       () => {
         if (active) setLoading(false)
       },
-      initialHasOAuthCallback ? 6000 : 3500,
+      initialHasOAuthCallback || initialIsPasswordRecovery ? 6000 : 3500,
     )
 
     return () => {
@@ -104,10 +124,15 @@ export function AuthProvider({ children }) {
     }
   }, [reportAuthError])
 
+  const clearPasswordRecovery = useCallback(() => {
+    setIsPasswordRecovery(false)
+  }, [])
+
   const signOut = useCallback(async () => {
     try {
       await supabase?.auth.signOut()
     } finally {
+      setIsPasswordRecovery(false)
       setSession(null)
     }
   }, [])
@@ -117,9 +142,11 @@ export function AuthProvider({ children }) {
       session,
       user: session?.user ?? null,
       loading,
+      isPasswordRecovery,
+      clearPasswordRecovery,
       signOut,
     }),
-    [session, loading, signOut],
+    [session, loading, isPasswordRecovery, clearPasswordRecovery, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
