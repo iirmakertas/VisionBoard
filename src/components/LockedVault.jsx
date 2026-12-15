@@ -100,7 +100,12 @@ export default function LockedVault({
               />
             </svg>
           </span>
-          <span className="truncate font-serif text-2xl italic text-ink-900">Zaman Kapsülü</span>
+          <div className="min-w-0">
+            <span className="block truncate font-serif text-2xl italic leading-none text-ink-900">Vision Board</span>
+            <span className="block truncate text-[10px] font-semibold tracking-[0.14em] text-ink-500">
+              2027 HAYALLER &amp; ZAMAN KAPSÜLÜ
+            </span>
+          </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -233,7 +238,7 @@ export default function LockedVault({
           disabled={loadingCard}
         >
           {loadingCard ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-          Story Kartını Tekrar İndir
+          Hikaye Kartını Tekrar İndir
         </button>
 
         <p className="mt-6 flex items-center gap-1.5 text-xs text-ink-500">

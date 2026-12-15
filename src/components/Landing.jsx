@@ -4,7 +4,7 @@ import Auth from './Auth'
 import useCountdown from '../hooks/useCountdown'
 import { UNLOCK_LABEL } from '../lib/constants'
 
-function FloatingPolaroid({ className, gradient, label, tag, rotate, iconSrc }) {
+function FloatingPolaroid({ className, gradient, label, tag, tagAlign = 'left', rotate, iconSrc }) {
   return (
     <div
       className={`absolute rounded-2xl border border-white/95 bg-white/95 p-2.5 pb-9 shadow-[0_22px_48px_-14px_rgba(155,134,214,0.34),0_6px_16px_-6px_rgba(235,140,188,0.22)] backdrop-blur-md transition duration-300 hover:z-20 hover:scale-105 ${className}`}
@@ -13,12 +13,16 @@ function FloatingPolaroid({ className, gradient, label, tag, rotate, iconSrc }) 
       <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-xl" style={{ background: gradient }}>
         {iconSrc && <img src={iconSrc} alt="" className="w-16 drop-shadow-md transition duration-300 hover:scale-110" />}
         {tag && (
-          <span className="absolute left-2 top-2 rounded-full border border-white/80 bg-white/75 px-2 py-0.5 text-[10px] font-semibold text-ink-700 backdrop-blur-md">
+          <span
+            className={`absolute top-2 rounded-full border border-white/80 bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-ink-700 backdrop-blur-md ${
+              tagAlign === 'right' ? 'right-2' : 'left-2'
+            }`}
+          >
             {tag}
           </span>
         )}
       </div>
-      <span className="absolute inset-x-0 bottom-1.5 text-center font-hand text-xl text-ink-700">{label}</span>
+      <span className="absolute inset-x-1 bottom-1.5 truncate text-center font-hand text-xl text-ink-700">{label}</span>
     </div>
   )
 }
@@ -31,9 +35,7 @@ function FlipClockUnit({ value, label, pad = 2, highlight = false }) {
         <div className="animate-shimmer-glow pointer-events-none absolute -inset-2.5 rounded-3xl bg-gradient-to-tr from-terra-400/30 via-gold-300/45 to-sage-400/30 blur-xl" />
       )}
       <div className="relative flex h-22 w-full min-w-0 items-center justify-center overflow-hidden rounded-2xl border border-white/90 bg-white/75 px-1.5 shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.95),0_18px_42px_-14px_rgba(148,128,210,0.28)] ring-1 ring-cream-200/80 backdrop-blur-xl transition duration-300 group-hover:-translate-y-1 sm:h-32 sm:rounded-3xl sm:px-3 lg:h-36">
-        {/* Üst parlak cam yansıması */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/80 to-transparent" />
-        {/* İnce gümüş flip çizgisi */}
         <div className="pointer-events-none absolute inset-x-2 top-1/2 h-px bg-gradient-to-r from-transparent via-cream-300/90 to-transparent" />
 
         <span className="relative font-serif text-4xl italic tracking-tight tabular-nums text-ink-900 sm:text-6xl lg:text-7xl">
@@ -56,25 +58,25 @@ export default function Landing() {
       icon: ImagePlus,
       badge: '✦ 01',
       title: 'Hayalini Kolajla',
-      text: '15’li, 30’lu ya da sınırsız serbest tuvalde fiyonklar, tatlı hayvan stickerları ve fotoğraflarla panonu kur.',
+      text: '15’li, 30’lu ya da sınırsız serbest tuvalde fiyonklar, tatlı hayvan çıkartmaları ve fotoğraflarla panonu kur.',
     },
     {
       icon: ListChecks,
       badge: '✧ 02',
       title: 'Dileklerini Fısılda',
-      text: '2027 hedeflerini, seyahat hayallerini ve ritüellerini zaman kapsülü listene madde madde ekle.',
+      text: '2027 hedeflerini, seyahat hayallerini ve yeni yıl ritüellerini zaman kapsülü listene madde madde ekle.',
     },
     {
       icon: Lock,
       badge: '✦ 03',
       title: 'Kapsülü Mühürle',
-      text: `Panonu ${UNLOCK_LABEL}’ye kadar kilitle (veya 10 saniyelik Demo Kilidi ile açılış animasyonunu hemen dene!).`,
+      text: `Panonu ${UNLOCK_LABEL}’ye kadar kilitle (veya 10 saniyelik Demo Kilidi ile açılış kutlamasını hemen dene!).`,
     },
     {
       icon: Share2,
       badge: '✧ 04',
-      title: 'Story Kartını Paylaş',
-      text: 'Buzlu cam efektli pastel 9:16 “kilitli pano” kartını tek tıkla indirip Instagram Story’nde paylaş.',
+      title: 'Hikaye Kartını Paylaş',
+      text: 'Buzlu cam efektli pastel 9:16 “kilitli pano” kartını tek tıkla indirip sosyal medyada paylaş.',
     },
   ]
 
@@ -98,19 +100,25 @@ export default function Landing() {
           </span>
           <div className="min-w-0">
             <span className="block truncate font-serif text-2xl italic leading-none tracking-tight text-ink-900 sm:text-3xl">
-              Zaman Kapsülü
+              Vision Board
             </span>
-            <span className="mt-0.5 block truncate text-[10px] font-semibold tracking-[0.18em] text-ink-500 sm:text-[11px]">
-              2027 DREAMY VISION CLUB ✧
+            <span className="mt-0.5 block truncate text-[10px] font-semibold tracking-[0.16em] text-ink-500 sm:text-[11px]">
+              2027 HAYALLER &amp; ZAMAN KAPSÜLÜ ✧
             </span>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button className="btn-ghost shrink-0 whitespace-nowrap px-4 py-2 text-xs sm:px-5 sm:py-2.5 sm:text-sm" onClick={() => setAuthMode('signin')}>
+          <button
+            className="btn-ghost shrink-0 whitespace-nowrap px-4 py-2 text-xs sm:px-5 sm:py-2.5 sm:text-sm"
+            onClick={() => setAuthMode('signin')}
+          >
             Giriş Yap
           </button>
-          <button className="btn-accent hidden shrink-0 whitespace-nowrap sm:inline-flex" onClick={() => setAuthMode('signup')}>
-            ✦ Kapsül Oluştur
+          <button
+            className="btn-accent hidden shrink-0 whitespace-nowrap sm:inline-flex"
+            onClick={() => setAuthMode('signup')}
+          >
+            ✦ Panomu Oluştur
           </button>
         </div>
       </header>
@@ -120,7 +128,7 @@ export default function Landing() {
         <div className="grid items-center gap-12 lg:grid-cols-12">
           <section className="animate-fade-up text-center lg:col-span-6 lg:text-left">
             <span className="chrome-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide text-plum-800">
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-terra-500" /> ✦ Digital Vision Board &amp; Capsule ✧
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-terra-500" /> ✦ 2027 Dijital Vizyon Panosu &amp; Zaman Kapsülü ✧
             </span>
 
             <h1 className="mt-6 font-serif text-5xl leading-[1.03] tracking-tight text-ink-900 sm:text-6xl lg:text-[4.4rem]">
@@ -130,7 +138,7 @@ export default function Landing() {
             </h1>
 
             <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-ink-500 sm:text-lg lg:mx-0">
-              Saten fiyonklar, gümüş yıldızlar, tatlı hayvan stickerları ve polaroid karelerle rüya panonu oluştur.
+              Saten fiyonklar, gümüş yıldızlar, tatlı hayvan çıkartmaları ve polaroid karelerle rüya panonu oluştur.
               Kapsülünü kilitlediğinde <strong className="font-semibold text-ink-700">{UNLOCK_LABEL}</strong> gecesine
               dek gizli kalır.
             </p>
@@ -151,60 +159,60 @@ export default function Landing() {
             </div>
           </section>
 
-          {/* Sağ: Havada Süzülen Dijital Y2K Polaroid & Sticker Kolajı (Mantar Pano Yok!) */}
+          {/* Sağ: Havada Süzülen Dijital Polaroid & Çıkartma Kolajı */}
           <section className="relative mx-auto h-[430px] w-full max-w-lg sm:h-[490px] lg:col-span-6" aria-hidden>
-            {/* Yumuşak aura hale ve buzlu cam çerçeve */}
             <div className="animate-shimmer-glow absolute inset-6 rounded-full bg-gradient-to-tr from-[#fbc8e2]/65 via-[#dcd0ff]/65 to-[#c4e5ff]/65 blur-2xl" />
             <div className="absolute inset-x-4 inset-y-6 -rotate-2 rounded-[40px] border border-white/85 bg-white/40 shadow-[inset_0_1px_2px_#fff,0_24px_60px_-20px_rgba(155,136,209,0.28)] backdrop-blur-xl" />
 
-            {/* İnce gümüş dekoratif yıldızlar */}
             <span className="absolute left-8 top-10 text-xl text-plum-700/60">✦</span>
-            <span className="absolute bottom-12 right-10 text-2xl text-terra-500/70">✧</span>
+            <span className="absolute bottom-14 left-6 text-2xl text-terra-500/70">✧</span>
 
-            {/* Süzülen Polaroid Yığını */}
+            {/* Süzülen Polaroid Yığını (Tüm etiketler %100 Türkçe ve okunaklı) */}
             <FloatingPolaroid
               className="left-[4%] top-[6%] h-44 w-36 sm:h-48 sm:w-40"
               gradient="linear-gradient(145deg,#dff0ff 0%,#e5dbff 55%,#ffd9ec 100%)"
               label="avrupa yazı ✧"
-              tag="✦ travel"
+              tag="✦ seyahat"
               iconSrc="/stickers/swan.svg"
               rotate={-7}
             />
             <FloatingPolaroid
               className="right-[5%] top-[8%] h-44 w-36 sm:h-48 sm:w-40"
               gradient="linear-gradient(145deg,#fef6d8 0%,#e3f5eb 55%,#dceeff 100%)"
-              label="matcha & pilates"
-              tag="✧ glow"
+              label="kahve & pilates"
+              tag="✧ denge"
+              tagAlign="right"
               iconSrc="/stickers/coffee.svg"
               rotate={6}
             />
             <FloatingPolaroid
-              className="bottom-[7%] left-[9%] h-44 w-36 sm:h-48 sm:w-40"
+              className="bottom-[8%] left-[8%] h-44 w-36 sm:h-48 sm:w-40"
               gradient="linear-gradient(145deg,#ffe2f0 0%,#ece0ff 55%,#ffffff 100%)"
-              label="dream career ✦"
-              tag="✦ 2027"
+              label="hayalimdeki iş ✦"
+              tag="✦ kariyer"
               iconSrc="/stickers/digital-cam.svg"
               rotate={5}
             />
             <FloatingPolaroid
-              className="bottom-[9%] right-[7%] h-44 w-36 sm:h-48 sm:w-40"
+              className="bottom-[10%] right-[7%] h-44 w-36 sm:h-48 sm:w-40"
               gradient="linear-gradient(145deg,#e8e0ff 0%,#ffdbed 52%,#fef5d7 100%)"
-              label="lucky girl era ♡"
-              tag="✧ self"
+              label="şanslı yılım ♡"
+              tag="✧ mutluluk"
+              tagAlign="right"
               iconSrc="/stickers/bunny.svg"
               rotate={-5}
             />
 
-            {/* Saten Fiyonklar, Kurdeleli Kedi, Krom Yıldızlar & Melek Kanatları */}
+            {/* Saten Fiyonklar: Yazıların üstünü asla kapatmayacak şekilde dış köşelere konumlandırıldı */}
             <img
               src="/stickers/bow-pink.svg"
               alt=""
-              className="animate-float-slow absolute left-[16%] top-[1%] z-20 w-20 drop-shadow-md"
+              className="animate-float-slow absolute left-[15%] top-[1%] z-20 w-18 drop-shadow-md sm:w-20"
             />
             <img
               src="/stickers/bow-blue.svg"
               alt=""
-              className="animate-float-reverse absolute bottom-[4%] right-[16%] z-20 w-20 drop-shadow-md"
+              className="animate-float-reverse absolute -bottom-1 right-[1%] z-20 w-16 rotate-12 drop-shadow-md sm:bottom-0 sm:right-[1%] sm:w-18"
             />
             <img
               src="/stickers/chrome-star.svg"
@@ -222,7 +230,7 @@ export default function Landing() {
               className="animate-float-slow absolute right-[2%] top-[44%] z-20 w-16 drop-shadow-md"
             />
 
-            {/* Merkezde Süzülen Kurdeleli Kedi + 2027 Krom Rozet */}
+            {/* Merkezde Süzülen Kurdeleli Kedi + 2027 Rozet */}
             <div className="animate-float-slow absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center">
               <img src="/stickers/cat-ribbon.svg" alt="" className="w-28 drop-shadow-xl sm:w-32" />
               <img src="/stickers/badge-2027-chrome.svg" alt="" className="-mt-3 w-44 drop-shadow-lg sm:w-48" />
@@ -232,7 +240,6 @@ export default function Landing() {
 
         {/* ODAK NOKTASI: Büyük Buzlu Cam & Gümüş Krom Geri Sayım Vitrini */}
         <section className="animate-fade-up relative mx-auto mt-14 max-w-4xl sm:mt-20">
-          {/* Köşelerde saten fiyonklar */}
           <img
             src="/stickers/bow-pink.svg"
             alt=""
@@ -297,7 +304,7 @@ export default function Landing() {
       </section>
 
       <footer className="pb-10 text-center text-xs font-medium text-ink-500">
-        ✦ 2027 Zaman Kapsülü · Hayallerin açılış gününe dek mühürlü ve güvende ✧
+        ✦ 2027 Vision Board · Hayallerin açılış gününe dek mühürlü ve güvende ✧
       </footer>
 
       {authMode && <Auth initialMode={authMode} onClose={() => setAuthMode(null)} />}

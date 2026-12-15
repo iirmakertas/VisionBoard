@@ -34,10 +34,10 @@ export const BACKGROUNDS = [
 ]
 
 export const FONTS = [
-  { id: 'Instrument Serif', label: 'Dreamy Serif' },
-  { id: 'Playfair Display', label: 'Editorial Italic' },
-  { id: 'Quicksand', label: 'Soft Y2K' },
-  { id: 'Plus Jakarta Sans', label: 'Modern Clean' },
+  { id: 'Instrument Serif', label: 'Zarif İtalik' },
+  { id: 'Playfair Display', label: 'Klasik Serif' },
+  { id: 'Quicksand', label: 'Yumuşak Modern' },
+  { id: 'Plus Jakarta Sans', label: 'Sade Modern' },
   { id: 'Caveat', label: 'El Yazısı' },
   { id: 'Reenie Beanie', label: 'İnce Not' },
   { id: 'Dancing Script', label: 'Kaligrafi' },
@@ -58,11 +58,11 @@ export const TEXT_COLORS = [
 export const STICKER_CATEGORIES = [
   { id: 'all', label: 'Tümü' },
   { id: 'animals', label: '🐾 Tatlı Hayvanlar' },
-  { id: 'y2k', label: '🎀 Pinterest Y2K' },
-  { id: 'sparkles', label: '✦ Krom & Işıltı' },
+  { id: 'y2k', label: '🎀 Kurdele & Estetik' },
+  { id: 'sparkles', label: '✦ Gümüş & Işıltı' },
   { id: 'badges', label: '✧ Rozet & Sözler' },
   { id: 'tapes', label: 'Bant & İğne' },
-  { id: 'lifestyle', label: 'Matcha & Yaşam' },
+  { id: 'lifestyle', label: 'Kahve & Yaşam' },
   { id: 'nature', label: 'Doğa & Çiçek' },
 ]
 
@@ -76,20 +76,20 @@ export const STICKERS = [
   { id: 'bunny', category: 'animals', label: 'Kurdeleli Tavşan', src: '/stickers/bunny.svg', w: 122, h: 142 },
   { id: 'teddy-bear', category: 'animals', label: 'Peluş Ayıcık', src: '/stickers/teddy-bear.svg', w: 124, h: 128 },
   { id: 'swan', category: 'animals', label: 'Taçlı Kuğu', src: '/stickers/swan.svg', w: 135, h: 125 },
-  { id: 'butterfly-blue', category: 'animals', label: 'Mavi Y2K Kelebek', src: '/stickers/butterfly-blue.svg', w: 122, h: 112 },
+  { id: 'butterfly-blue', category: 'animals', label: 'Mavi Kelebek', src: '/stickers/butterfly-blue.svg', w: 122, h: 112 },
   { id: 'butterfly', category: 'animals', label: 'Pembe Kelebek', src: '/stickers/butterfly.svg', w: 118, h: 108 },
 
-  // Pinterest Y2K & Coquette (15)
+  // Kurdele & Estetik (15)
   { id: 'bow-pink', category: 'y2k', label: 'Pembe Saten Fiyonk', src: '/stickers/bow-pink.svg', w: 140, h: 110 },
   { id: 'bow-blue', category: 'y2k', label: 'Mavi Saten Fiyonk', src: '/stickers/bow-blue.svg', w: 140, h: 110 },
   { id: 'bow-cream', category: 'y2k', label: 'Krem Saten Fiyonk', src: '/stickers/bow-cream.svg', w: 140, h: 110 },
-  { id: 'bow', category: 'y2k', label: 'Vintage Kurdele', src: '/stickers/bow.svg', w: 130, h: 102 },
+  { id: 'bow', category: 'y2k', label: 'Klasik Kurdele', src: '/stickers/bow.svg', w: 130, h: 102 },
   { id: 'angel-wings', category: 'y2k', label: 'Melek Kanatları', src: '/stickers/angel-wings.svg', w: 175, h: 110 },
   { id: 'disco-ball', category: 'y2k', label: 'Gümüş Disko Topu', src: '/stickers/disco-ball.svg', w: 122, h: 132 },
-  { id: 'y2k-cd', category: 'y2k', label: 'Y2K İridesan CD', src: '/stickers/y2k-cd.svg', w: 120, h: 120 },
-  { id: 'headphones', category: 'y2k', label: 'Y2K Kulaklık', src: '/stickers/headphones.svg', w: 126, h: 120 },
+  { id: 'y2k-cd', category: 'y2k', label: 'Parlak CD', src: '/stickers/y2k-cd.svg', w: 120, h: 120 },
+  { id: 'headphones', category: 'y2k', label: 'Pembe Kulaklık', src: '/stickers/headphones.svg', w: 126, h: 120 },
   { id: 'digital-cam', category: 'y2k', label: 'Pembe Dijital Kamera', src: '/stickers/digital-cam.svg', w: 132, h: 102 },
-  { id: 'lip-gloss', category: 'y2k', label: 'Lip Gloss', src: '/stickers/lip-gloss.svg', w: 84, h: 142 },
+  { id: 'lip-gloss', category: 'y2k', label: 'Dudak Parlatıcısı', src: '/stickers/lip-gloss.svg', w: 84, h: 142 },
   { id: 'cherry', category: 'y2k', label: 'Kiraz', src: '/stickers/cherry.svg', w: 115, h: 115 },
   { id: 'aura-heart', category: 'y2k', label: 'Aura Kalp', src: '/stickers/aura-heart.svg', w: 115, h: 105 },
   { id: 'heart', category: 'y2k', label: 'Tatlı Kalp', src: '/stickers/heart.svg', w: 106, h: 96 },
@@ -108,37 +108,37 @@ export const STICKERS = [
 
   // Rozetler & El Yazısı Sözler (13)
   { id: 'badge-2027-chrome', category: 'badges', label: '✦ 2027 ✦ Aura Rozet', src: '/stickers/badge-2027-chrome.svg', w: 230, h: 102 },
-  { id: 'badge-angel', category: 'badges', label: 'angel energy ✧', src: '/stickers/badge-angel.svg', w: 230, h: 84 },
-  { id: 'badge-lucky', category: 'badges', label: 'lucky girl rozeti', src: '/stickers/badge-lucky.svg', w: 134, h: 134 },
-  { id: 'badge-dream', category: 'badges', label: 'dream big ✦', src: '/stickers/badge-dream.svg', w: 164, h: 80 },
-  { id: 'badge-glowup', category: 'badges', label: 'GLOW UP', src: '/stickers/badge-glowup.svg', w: 164, h: 80 },
+  { id: 'badge-angel', category: 'badges', label: 'Melek Enerjisi Rozeti', src: '/stickers/badge-angel.svg', w: 230, h: 84 },
+  { id: 'badge-lucky', category: 'badges', label: 'Şanslı Yılım Rozeti', src: '/stickers/badge-lucky.svg', w: 134, h: 134 },
+  { id: 'badge-dream', category: 'badges', label: 'Büyük Hayal Et Rozeti', src: '/stickers/badge-dream.svg', w: 164, h: 80 },
+  { id: 'badge-glowup', category: 'badges', label: 'Yenilenme Rozeti', src: '/stickers/badge-glowup.svg', w: 164, h: 80 },
   { id: '2027', category: 'badges', label: '2027 Klasik Rozet', src: '/stickers/2027.svg', w: 225, h: 102 },
   { id: 'crown', category: 'badges', label: 'Prenses Tacı', src: '/stickers/crown.svg', w: 124, h: 96 },
-  { id: 'quote-manifest', category: 'badges', label: 'manifesting ✦', src: '/stickers/quote-manifest.svg', w: 230, h: 76 },
-  { id: 'quote-myyear', category: 'badges', label: '2027 is my year', src: '/stickers/quote-myyear.svg', w: 240, h: 76 },
-  { id: 'quote-selfcare', category: 'badges', label: 'kendime iyi bak ♡', src: '/stickers/quote-selfcare.svg', w: 230, h: 76 },
-  { id: 'quote-hayal', category: 'badges', label: 'hayal et & yaşa', src: '/stickers/quote-hayal.svg', w: 230, h: 76 },
-  { id: 'quote-romanticize', category: 'badges', label: 'romanticize your life', src: '/stickers/quote-romanticize.svg', w: 256, h: 76 },
-  { id: 'quote-newbeginnings', category: 'badges', label: 'yeni başlangıçlar', src: '/stickers/quote-newbeginnings.svg', w: 248, h: 76 },
+  { id: 'quote-manifest', category: 'badges', label: 'Dilek Etiketi ✦', src: '/stickers/quote-manifest.svg', w: 230, h: 76 },
+  { id: 'quote-myyear', category: 'badges', label: '2027 Benim Yılım', src: '/stickers/quote-myyear.svg', w: 240, h: 76 },
+  { id: 'quote-selfcare', category: 'badges', label: 'Kendime İyi Bak ♡', src: '/stickers/quote-selfcare.svg', w: 230, h: 76 },
+  { id: 'quote-hayal', category: 'badges', label: 'Hayal Et & Yaşa', src: '/stickers/quote-hayal.svg', w: 230, h: 76 },
+  { id: 'quote-romanticize', category: 'badges', label: 'Hayatı Güzelleştir', src: '/stickers/quote-romanticize.svg', w: 256, h: 76 },
+  { id: 'quote-newbeginnings', category: 'badges', label: 'Yeni Başlangıçlar', src: '/stickers/quote-newbeginnings.svg', w: 248, h: 76 },
 
   // Bantlar & İğneler (9)
-  { id: 'washi-lilac', category: 'tapes', label: 'Y2K Lila Yıldızlı Bant', src: '/stickers/washi-lilac.svg', w: 210, h: 56 },
-  { id: 'washi-rose', category: 'tapes', label: 'Pembe Washi Bant', src: '/stickers/washi-rose.svg', w: 210, h: 56 },
-  { id: 'washi-sage', category: 'tapes', label: 'Mint Washi Bant', src: '/stickers/washi-sage.svg', w: 210, h: 56 },
+  { id: 'washi-lilac', category: 'tapes', label: 'Lila Yıldızlı Bant', src: '/stickers/washi-lilac.svg', w: 210, h: 56 },
+  { id: 'washi-rose', category: 'tapes', label: 'Pembe Kağıt Bant', src: '/stickers/washi-rose.svg', w: 210, h: 56 },
+  { id: 'washi-sage', category: 'tapes', label: 'Mint Kağıt Bant', src: '/stickers/washi-sage.svg', w: 210, h: 56 },
   { id: 'washi-gold', category: 'tapes', label: 'Işıltılı Bant', src: '/stickers/washi-gold.svg', w: 210, h: 56 },
   { id: 'washi-dots', category: 'tapes', label: 'Puantiyeli Bant', src: '/stickers/washi-dots.svg', w: 210, h: 56 },
   { id: 'washi-plaid', category: 'tapes', label: 'Ekose Bant', src: '/stickers/washi-plaid.svg', w: 210, h: 56 },
   { id: 'pin-gold', category: 'tapes', label: 'İnci İğne', src: '/stickers/pin-gold.svg', w: 58, h: 68 },
-  { id: 'pin-red', category: 'tapes', label: 'Pembe/Kırmızı İğne', src: '/stickers/pin-red.svg', w: 58, h: 68 },
+  { id: 'pin-red', category: 'tapes', label: 'Pembe İğne', src: '/stickers/pin-red.svg', w: 58, h: 68 },
   { id: 'paperclip', category: 'tapes', label: 'Metalik Ataç', src: '/stickers/paperclip.svg', w: 64, h: 120 },
 
-  // Matcha & Yaşam Tarzı (6)
-  { id: 'coffee', category: 'lifestyle', label: 'Buzlu Matcha Latte', src: '/stickers/coffee.svg', w: 96, h: 134 },
+  // Kahve & Yaşam Tarzı (6)
+  { id: 'coffee', category: 'lifestyle', label: 'Buzlu Kahve', src: '/stickers/coffee.svg', w: 96, h: 134 },
   { id: 'croissant', category: 'lifestyle', label: 'Kruvasan', src: '/stickers/croissant.svg', w: 124, h: 86 },
   { id: 'books', category: 'lifestyle', label: 'Kitap Yığını', src: '/stickers/books.svg', w: 124, h: 104 },
   { id: 'camera', category: 'lifestyle', label: 'Retro Kamera', src: '/stickers/camera.svg', w: 124, h: 100 },
   { id: 'plane', category: 'lifestyle', label: 'Uçak', src: '/stickers/plane.svg', w: 120, h: 90 },
-  { id: 'passport', category: 'lifestyle', label: 'World Tour Damga', src: '/stickers/passport.svg', w: 126, h: 126 },
+  { id: 'passport', category: 'lifestyle', label: 'Seyahat Damgası', src: '/stickers/passport.svg', w: 126, h: 126 },
 
   // Doğa & Çiçekler (6)
   { id: 'flower', category: 'nature', label: 'Papatya', src: '/stickers/flower.svg', w: 108, h: 108 },

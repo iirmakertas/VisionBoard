@@ -197,7 +197,7 @@ function PropertiesTab({
             ))}
           </div>
           <p className="mt-3 text-xs text-ink-500">
-            Tuvalde şu an <strong className="text-ink-900">{itemCount}</strong> öğe var. Sınırsız fotoğraf, not ve sticker ekleyebilirsin.
+            Tuvalde şu an <strong className="text-ink-900">{itemCount}</strong> öğe var. Sınırsız fotoğraf, not ve çıkartma ekleyebilirsin.
           </p>
         </div>
 
@@ -227,7 +227,7 @@ function PropertiesTab({
               onClick={() => onOpenTool('sticker')}
               className="flex flex-col items-center gap-1 rounded-2xl border border-cream-300 bg-white py-2.5 text-xs font-medium text-ink-700 transition hover:border-terra-400"
             >
-              <Sticker className="h-4 w-4 text-terra-500" /> Sticker
+              <Sticker className="h-4 w-4 text-terra-500" /> Çıkartma
             </button>
           </div>
         </div>
@@ -241,7 +241,7 @@ function PropertiesTab({
       : selected.type === 'text'
         ? 'Yazı / Not'
         : selected.type === 'sticker'
-          ? 'Sticker'
+          ? 'Çıkartma'
           : 'Fotoğraf Çerçevesi'
 
   const rot = Math.round(selected.rotation || 0)
@@ -576,7 +576,7 @@ function LayersTab({ items, selectedId, onSelect, onMoveItemById, onDeleteById }
               : it.type === 'image'
                 ? it.caption || 'Fotoğraf'
                 : it.type === 'sticker'
-                  ? `Sticker (${it.stickerId || 'özel'})`
+                  ? `Çıkartma (${it.stickerId || 'özel'})`
                   : 'Boş Çerçeve'
 
           return (

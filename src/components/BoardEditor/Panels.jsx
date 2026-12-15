@@ -57,7 +57,7 @@ export function StickerPanel({ userId, boardId, onAdd, onAddCustom }) {
       onAddCustom({ src: res.url, naturalWidth: res.naturalWidth, naturalHeight: res.naturalHeight })
       const entry = {
         id: `custom-${Date.now()}`,
-        label: file.name.replace(/\.[^.]+$/, '') || 'Özel Sticker',
+        label: file.name.replace(/\.[^.]+$/, '') || 'Özel Çıkartma',
         src: res.url,
         naturalWidth: res.naturalWidth,
         naturalHeight: res.naturalHeight,
@@ -65,7 +65,7 @@ export function StickerPanel({ userId, boardId, onAdd, onAddCustom }) {
       const next = [entry, ...customStickers]
       setCustomStickers(next)
       saveCustomStickersList(next)
-      toast.success('Özel sticker tuvale eklendi ✨')
+      toast.success('Özel çıkartma tuvale eklendi ✨')
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -99,11 +99,11 @@ export function StickerPanel({ userId, boardId, onAdd, onAddCustom }) {
         >
           {uploading ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin text-terra-500" /> Sticker hazırlanıyor…
+              <Loader2 className="h-4 w-4 animate-spin text-terra-500" /> Çıkartma hazırlanıyor…
             </>
           ) : (
             <>
-              <Upload className="h-4 w-4 text-terra-500" /> Kendi Sticker’ını Yükle (PNG / WebP / JPG)
+              <Upload className="h-4 w-4 text-terra-500" /> Kendi Çıkartmanı Yükle (PNG / WebP / JPG)
             </>
           )}
         </button>
@@ -147,7 +147,7 @@ export function StickerPanel({ userId, boardId, onAdd, onAddCustom }) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Sticker ara (ör. bant, kahve, yıldız)…"
+          placeholder="Çıkartma ara (ör. kedi, fiyonk, yıldız, kahve)…"
           className="input py-2 pl-9 text-xs"
         />
       </div>
@@ -187,7 +187,7 @@ export function StickerPanel({ userId, boardId, onAdd, onAddCustom }) {
       </div>
 
       {filtered.length === 0 && (
-        <p className="py-4 text-center text-xs text-ink-500">Aramana uygun sticker bulunamadı.</p>
+        <p className="py-4 text-center text-xs text-ink-500">Aramana uygun çıkartma bulunamadı.</p>
       )}
     </div>
   )
@@ -298,7 +298,7 @@ export function BackgroundPanel({ userId, boardId, backgroundConfig, onChangeCon
             />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-ink-900">Özel Görsel Aktif</p>
-              <p className="text-[11px] text-ink-500">Tuvale tam dolgulu (cover)</p>
+              <p className="text-[11px] text-ink-500">Tuvale tam sığdırıldı</p>
             </div>
             <button
               type="button"
@@ -319,7 +319,7 @@ export function BackgroundPanel({ userId, boardId, backgroundConfig, onChangeCon
 
         <div>
           <div className="flex justify-between text-xs">
-            <span className="text-ink-500">Bulanıklık (Blur)</span>
+            <span className="text-ink-500">Bulanıklık</span>
             <span className="tabular-nums font-medium text-ink-700">{blur}px</span>
           </div>
           <input
@@ -399,8 +399,8 @@ export const TEMPLATE_OPTIONS = [
   {
     id: 'grid15',
     badge: '15 Çerçeve',
-    title: '15’li Kolaj / Grid',
-    desc: 'Washi bant detaylı, polaroid çerçeveli 15’li estetik kolaj.',
+    title: '15’li Estetik Kolaj',
+    desc: 'Kurdele ve yıldız detaylı, polaroid çerçeveli 15’li kolaj düzeni.',
     icon: LayoutGrid,
   },
   {
@@ -414,7 +414,7 @@ export const TEMPLATE_OPTIONS = [
     id: 'free',
     badge: 'Sınırsız',
     title: 'Sınırsız Serbest Tuval',
-    desc: 'İstediğin kadar fotoğraf, el yazısı not ve sticker ile özgür yerleşim.',
+    desc: 'İstediğin kadar fotoğraf, el yazısı not ve çıkartma ile özgür yerleşim.',
     icon: Sparkles,
   },
 ]

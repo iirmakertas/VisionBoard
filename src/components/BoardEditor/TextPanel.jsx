@@ -2,10 +2,10 @@ import { Plus, AlignLeft, AlignCenter, AlignRight } from 'lucide-react'
 import { FONTS, TEXT_COLORS } from '../../lib/constants'
 
 const PRESETS = [
-  { label: 'Dreamy Başlık', text: '✦ 2027 my dream era ✦', fontFamily: 'Instrument Serif', fontSize: 64, fill: '#2a2438' },
-  { label: 'Coquette Not', text: 'lucky girl syndrome ♡', fontFamily: 'Caveat', fontSize: 58, fill: '#cb598b' },
-  { label: 'Angel İmzası', text: 'angel energy ✧', fontFamily: 'Reenie Beanie', fontSize: 62, fill: '#7a62b8' },
-  { label: 'Y2K Günlük', text: '31.12.2027’de açılacak…', fontFamily: 'Quicksand', fontSize: 34, fill: '#4f8dce' },
+  { label: 'Zarif Başlık', text: '✦ 2027 Hayallerim ✦', fontFamily: 'Instrument Serif', fontSize: 64, fill: '#2a2438' },
+  { label: 'El Yazısı Not', text: 'kendime iyi bakacağım ♡', fontFamily: 'Caveat', fontSize: 58, fill: '#cb598b' },
+  { label: 'İnce İmza', text: 'yeni başlangıçlar ✧', fontFamily: 'Reenie Beanie', fontSize: 62, fill: '#7a62b8' },
+  { label: 'Kapsül Notu', text: '31.12.2027’de açılacak…', fontFamily: 'Quicksand', fontSize: 34, fill: '#4f8dce' },
 ]
 
 export default function TextPanel({ selected, onAdd, onUpdate }) {
@@ -44,7 +44,7 @@ export default function TextPanel({ selected, onAdd, onUpdate }) {
           />
 
           <div>
-            <p className="mb-2 text-xs text-ink-500">Font</p>
+            <p className="mb-2 text-xs text-ink-500">Yazı Tipi</p>
             <div className="grid grid-cols-2 gap-2">
               {FONTS.map((f) => (
                 <button

@@ -32,14 +32,14 @@ const DESKTOP_TOOLS = [
   { id: 'template', label: 'Şablon', icon: LayoutGrid },
   { id: 'photo', label: 'Fotoğraf', icon: ImagePlus },
   { id: 'text', label: 'Yazı', icon: Type },
-  { id: 'sticker', label: 'Sticker', icon: Sticker },
+  { id: 'sticker', label: 'Çıkartma', icon: Sticker },
   { id: 'background', label: 'Zemin', icon: Palette },
 ]
 
-// Mobil alt çubuk: Fotoğraf, Sticker, Yazı, Zemin, Şablon ve DİLEK EKLE her zaman görünür!
+// Mobil alt çubuk: Fotoğraf, Çıkartma, Yazı, Zemin, Şablon ve DİLEK EKLE her zaman görünür!
 const MOBILE_TOOLS = [
   { id: 'photo', label: 'Fotoğraf', icon: ImagePlus },
-  { id: 'sticker', label: 'Sticker', icon: Sticker },
+  { id: 'sticker', label: 'Çıkartma', icon: Sticker },
   { id: 'text', label: 'Yazı', icon: Type },
   { id: 'background', label: 'Zemin', icon: Palette },
   { id: 'template', label: 'Şablon', icon: LayoutGrid },
@@ -521,7 +521,7 @@ export default function BoardEditor({
         if (import.meta.env.DEV) console.warn('Tuval görüntüsü alınamadı', e)
       }
 
-      setLockStep('Story kartı oluşturuluyor…')
+      setLockStep('Paylaşım kartı oluşturuluyor…')
       const blob = await generateStoryCard({ boardDataUrl, wishCount: wishes.length })
 
       setLockStep('Kart yükleniyor…')
@@ -707,9 +707,14 @@ export default function BoardEditor({
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <DiamondBadge />
           <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate font-serif text-xl italic leading-none text-ink-900 sm:text-2xl">
-              {readOnly ? 'Hoş Geldin 2027 ✨' : '2027 Vision Board'}
-            </p>
+            <div className="min-w-0">
+              <p className="truncate font-serif text-xl italic leading-none text-ink-900 sm:text-2xl">
+                {readOnly ? 'Hoş Geldin 2027 ✨' : 'Vision Board'}
+              </p>
+              <p className="hidden truncate text-[10px] font-semibold tracking-[0.14em] text-ink-500 sm:block">
+                2027 HAYALLER &amp; ZAMAN KAPSÜLÜ
+              </p>
+            </div>
             {!readOnly && (
               <button
                 type="button"
@@ -1246,7 +1251,7 @@ export default function BoardEditor({
 
       {storyCard && (
         <StoryCardGenerator
-          title={pendingDemoPayload ? '⚡ Demo Kilitlendi · Story Kartın' : 'Panon kilitlendi 🔒'}
+          title={pendingDemoPayload ? '⚡ Demo Kilitlendi · Paylaşım Kartın' : 'Panon Kilitlendi 🔒'}
           blob={storyCard}
           onClose={() => {
             const b = storyCard

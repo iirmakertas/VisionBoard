@@ -400,7 +400,7 @@ export default function StoryCardGenerator({ blob, loading, onClose, title = 'Pa
         <div className="flex items-center justify-between px-5 pt-5">
           <div>
             <h3 className="font-serif text-2xl italic text-ink-900">{title}</h3>
-            <p className="text-xs text-ink-500">9:16 Full HD Story kartını indir ve paylaş ✦</p>
+            <p className="text-xs text-ink-500">9:16 yüksek çözünürlüklü hikaye kartını indir ve paylaş ✦</p>
           </div>
           {onClose && (
             <button type="button" onClick={onClose} className="icon-btn" aria-label="Kapat">
@@ -425,7 +425,7 @@ export default function StoryCardGenerator({ blob, loading, onClose, title = 'Pa
         <div className="space-y-2.5 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="flex gap-2.5">
             <button type="button" className="btn-primary flex-1 text-xs sm:text-sm" disabled={!blob} onClick={() => downloadBlob(blob)}>
-              <Download className="h-4 w-4" /> Story PNG İndir
+              <Download className="h-4 w-4" /> Görseli İndir (PNG)
             </button>
             {shareable && (
               <button type="button" className="btn-accent flex-1 text-xs sm:text-sm" disabled={!blob || sharing} onClick={handleShare}>
