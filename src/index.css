@@ -48,6 +48,11 @@
   body,
   #root {
     height: 100%;
+    max-width: 100%;
+  }
+  html,
+  body {
+    overflow-x: hidden;
   }
   body {
     @apply bg-cream-50 text-ink-900 font-sans antialiased selection:bg-terra-400/25 selection:text-ink-900;

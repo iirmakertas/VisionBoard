@@ -35,8 +35,22 @@ function useCommonHandlers(item, { readOnly, onSelect, onChange, registerNode })
     onClick: () => !readOnly && onSelect(item.id),
     onTap: () => !readOnly && onSelect(item.id),
     onMouseDown: () => !readOnly && onSelect(item.id),
-    onTouchStart: () => !readOnly && onSelect(item.id),
-    onDragStart: () => !readOnly && onSelect(item.id),
+    onTouchStart: (e) => {
+      if (e.evt?.touches?.length > 1) return
+      if (!readOnly) onSelect(item.id)
+    },
+    onDragStart: (e) => {
+      if (e.evt?.touches?.length > 1) {
+        e.target.stopDrag()
+        return
+      }
+      if (!readOnly) onSelect(item.id)
+    },
+    onDragMove: (e) => {
+      if (e.evt?.touches?.length > 1) {
+        e.target.stopDrag()
+      }
+    },
     onDragEnd: (e) => onChange(item.id, { x: Math.round(e.target.x()), y: Math.round(e.target.y()) }),
     onMouseEnter: (e) => {
       if (!readOnly) e.target.getStage().container().style.cursor = 'move'
@@ -217,7 +231,8 @@ function TextItem({ item, ...ctx }) {
       fill={item.fill}
       align={item.align || 'center'}
       lineHeight={1.15}
-      padding={6}
+      padding={10}
+      hitStrokeWidth={12}
       shadowEnabled={Boolean(item.shadow)}
       shadowColor="rgba(40,30,28,0.28)"
       shadowBlur={10}
@@ -565,13 +580,13 @@ const CanvasStage = forwardRef(function CanvasStage(
                     ]
                   : ['top-left', 'top-right', 'bottom-left', 'bottom-right']
               }
-              anchorSize={isCoarse ? 18 : 11}
-              anchorCornerRadius={isCoarse ? 9 : 6}
+              anchorSize={isCoarse ? 22 : 12}
+              anchorCornerRadius={isCoarse ? 11 : 6}
               anchorStroke="#c49df8"
               anchorFill="#ffffff"
               borderStroke="#e374a4"
-              borderStrokeWidth={1.6}
-              rotateAnchorOffset={isCoarse ? 34 : 26}
+              borderStrokeWidth={isCoarse ? 2 : 1.6}
+              rotateAnchorOffset={isCoarse ? 40 : 28}
               rotationSnaps={[0, 90, 180, 270]}
               rotationSnapTolerance={4}
               padding={isText ? 2 : 0}

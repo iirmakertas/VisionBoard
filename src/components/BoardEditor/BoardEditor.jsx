@@ -51,6 +51,28 @@ function localWishesKey(userId) {
   return `zk_wishes_${userId || 'guest'}`
 }
 
+function localDraftBoardKey(userId) {
+  return `zk_board_draft_v2_${userId || 'guest'}`
+}
+
+function readLocalDraftBoard(userId) {
+  try {
+    const raw = localStorage.getItem(localDraftBoardKey(userId))
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function writeLocalDraftBoard(userId, draft) {
+  try {
+    if (!draft) localStorage.removeItem(localDraftBoardKey(userId))
+    else localStorage.setItem(localDraftBoardKey(userId), JSON.stringify(draft))
+  } catch {
+    /* localStorage kotası aşılırsa sessizce geç */
+  }
+}
+
 function readLocalWishes(userId) {
   try {
     const raw = localStorage.getItem(localWishesKey(userId))
@@ -132,10 +154,25 @@ export default function BoardEditor({
   const boardIdRef = useRef(board.id)
   const persistedRef = useRef(Boolean(board.persisted))
 
-  const [orientation, setOrientation] = useState(() => board.canvas_json?.orientation || 'portrait')
-  const [items, setItems] = useState(() => board.canvas_json?.items || [])
-  const [backgroundConfig, setBackgroundConfig] = useState(() => initBgConfig(board))
+  // Henüz buluta senkronize olmamış yerel taslak varsa (ör. sayfa yenilendiyse) geri yükle
+  const recoveredDraft = useMemo(() => {
+    if (readOnly) return null
+    const d = readLocalDraftBoard(user?.id)
+    if (d && d.unsynced && Array.isArray(d.items) && (!board.persisted || d.boardId === board.id)) {
+      return d
+    }
+    return null
+  }, [board.id, board.persisted, readOnly, user?.id])
+
+  const [orientation, setOrientation] = useState(
+    () => recoveredDraft?.orientation || board.canvas_json?.orientation || 'portrait',
+  )
+  const [items, setItems] = useState(() => recoveredDraft?.items || board.canvas_json?.items || [])
+  const [backgroundConfig, setBackgroundConfig] = useState(
+    () => recoveredDraft?.backgroundConfig || initBgConfig(board),
+  )
   const [wishes, setWishes] = useState(() => {
+    if (Array.isArray(recoveredDraft?.wishes) && recoveredDraft.wishes.length > 0) return recoveredDraft.wishes
     if (Array.isArray(board.wishes) && board.wishes.length > 0) return board.wishes
     if (Array.isArray(board.canvas_json?.wishes_backup) && board.canvas_json.wishes_backup.length > 0) {
       return board.canvas_json.wishes_backup
@@ -154,10 +191,12 @@ export default function BoardEditor({
   )
   const [rightTab, setRightTab] = useState('wishes')
   const [menuOpen, setMenuOpen] = useState(false)
-  const [starterOpen, setStarterOpen] = useState(() => Boolean(board.isNewDraft && !readOnly))
+  const [starterOpen, setStarterOpen] = useState(() => Boolean(board.isNewDraft && !recoveredDraft && !readOnly))
   const [welcomeBannerOpen, setWelcomeBannerOpen] = useState(true)
 
-  const [saveState, setSaveState] = useState(board.persisted ? 'saved' : 'dirty')
+  const [saveState, setSaveState] = useState(
+    board.persisted && !recoveredDraft ? 'saved' : 'dirty',
+  )
   const [lockOpen, setLockOpen] = useState(false)
   const [locking, setLocking] = useState(false)
   const [demoLocking, setDemoLocking] = useState(false)
@@ -194,6 +233,11 @@ export default function BoardEditor({
         }
         persistedRef.current = true
         setSaveState('saved')
+        writeLocalDraftBoard(user.id, {
+          boardId: realId || boardIdRef.current,
+          unsynced: false,
+          updatedAt: Date.now(),
+        })
         if (!silent) toast.success('Taslak kaydedildi ✦')
         return realId || boardIdRef.current
       } catch (e) {
@@ -214,27 +258,48 @@ export default function BoardEditor({
     if (readOnly) return
     if (firstRender.current) {
       firstRender.current = false
-      if (!persistedRef.current) {
-        saveTimer.current = setTimeout(() => persist({ silent: true }), 800)
+      if (!persistedRef.current || recoveredDraft) {
+        saveTimer.current = setTimeout(() => persist({ silent: true }), 600)
       }
       return
     }
     setSaveState('dirty')
+    // Anlık yerel yedek: sayfa hemen yenilense bile veri kaybolmasın
+    writeLocalDraftBoard(user?.id, {
+      boardId: boardIdRef.current,
+      unsynced: true,
+      updatedAt: Date.now(),
+      orientation,
+      backgroundConfig,
+      items,
+      wishes,
+    })
     clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => persist({ silent: true }), 1200)
     return () => clearTimeout(saveTimer.current)
-  }, [items, orientation, backgroundConfig, wishes, persist, readOnly])
+  }, [items, orientation, backgroundConfig, wishes, persist, readOnly, recoveredDraft, user?.id])
 
+  // Sekme arka plana alındığında veya kapatılırken bekleyen kaydı gönder + masaüstünde uyar
   useEffect(() => {
-    const h = (e) => {
+    if (readOnly) return
+    const onBeforeUnload = (e) => {
       if (saveState === 'dirty' || saveState === 'saving') {
         e.preventDefault()
         e.returnValue = ''
       }
     }
-    window.addEventListener('beforeunload', h)
-    return () => window.removeEventListener('beforeunload', h)
-  }, [saveState])
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden' && saveState === 'dirty') {
+        persist({ silent: true })
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [saveState, persist, readOnly])
 
   /* ---------------- yön & şablon ---------------- */
   const handleChangeOrientation = useCallback(
@@ -402,7 +467,7 @@ export default function BoardEditor({
         return true
       }
     } catch (e) {
-      console.warn('Supabase dilek kaydı başarısız, yerel taslak olarak eklendi:', e.message)
+      if (import.meta.env.DEV) console.warn('Supabase dilek kaydı başarısız, yerel taslak olarak eklendi:', e.message)
     }
 
     const fallbackWish = {
@@ -421,9 +486,9 @@ export default function BoardEditor({
     setWishes((l) => l.filter((w) => w.id !== id))
     if (target && !target.localOnly) {
       try {
-        await removeWish(id)
+        await removeWish(id, user.id)
       } catch (e) {
-        console.warn('Dilek sunucudan silinemedi:', e.message)
+        if (import.meta.env.DEV) console.warn('Dilek sunucudan silinemedi:', e.message)
       }
     }
   }
@@ -433,9 +498,9 @@ export default function BoardEditor({
     setWishes((l) => l.map((w) => (w.id === id ? { ...w, is_completed: val } : w)))
     if (target && !target.localOnly) {
       try {
-        await toggleWish(id, val)
+        await toggleWish(id, val, user.id)
       } catch (e) {
-        console.warn('Dilek durumu sunucuda güncellenemedi:', e.message)
+        if (import.meta.env.DEV) console.warn('Dilek durumu sunucuda güncellenemedi:', e.message)
       }
     }
   }
@@ -451,9 +516,9 @@ export default function BoardEditor({
 
       let boardDataUrl = null
       try {
-        boardDataUrl = stageApi.current?.exportDataURL(0.75, 'image/jpeg')
+        boardDataUrl = stageApi.current?.exportDataURL(1.2, 'image/jpeg')
       } catch (e) {
-        console.warn('Tuval görüntüsü alınamadı', e)
+        if (import.meta.env.DEV) console.warn('Tuval görüntüsü alınamadı', e)
       }
 
       setLockStep('Story kartı oluşturuluyor…')
@@ -464,7 +529,7 @@ export default function BoardEditor({
       try {
         cardUrl = await uploadStoryCard(blob, { userId: user.id, boardId: boardIdRef.current })
       } catch (e) {
-        console.warn('Kart yüklenemedi, yine de kilitleniyor', e)
+        if (import.meta.env.DEV) console.warn('Kart yüklenemedi, yine de kilitleniyor', e)
       }
 
       setLockStep('Kapsül mühürleniyor…')
@@ -480,6 +545,7 @@ export default function BoardEditor({
       })
       persistedRef.current = true
       writeLocalWishes(user?.id, [])
+      writeLocalDraftBoard(user?.id, null)
 
       setSaveState('saved')
       setLockOpen(false)
@@ -505,9 +571,9 @@ export default function BoardEditor({
 
       let boardDataUrl = null
       try {
-        boardDataUrl = stageApi.current?.exportDataURL(0.75, 'image/jpeg')
+        boardDataUrl = stageApi.current?.exportDataURL(1.2, 'image/jpeg')
       } catch (e) {
-        console.warn('Demo tuval görüntüsü alınamadı', e)
+        if (import.meta.env.DEV) console.warn('Demo tuval görüntüsü alınamadı', e)
       }
 
       const blob = await generateStoryCard({ boardDataUrl, wishCount: wishes.length })
@@ -557,6 +623,7 @@ export default function BoardEditor({
     if (!window.confirm('Panon ve tüm dileklerin silinecek. Baştan başlamak istediğine emin misin?')) return
     clearTimeout(saveTimer.current)
     writeLocalWishes(user?.id, [])
+    writeLocalDraftBoard(user?.id, null)
     await onReset(boardIdRef.current, persistedRef.current)
   }
 

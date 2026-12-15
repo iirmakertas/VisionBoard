@@ -8,18 +8,18 @@ import { useToast } from '../context/ToastContext'
 
 function Unit({ value, label, highlight = false }) {
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex min-w-0 flex-col items-center">
       <div
-        className={`relative flex h-20 w-[4.4rem] items-center justify-center overflow-hidden rounded-3xl border border-white/90 bg-white/75 shadow-soft backdrop-blur-xl transition sm:h-28 sm:w-28 ${
+        className={`relative flex h-20 w-[3.85rem] items-center justify-center overflow-hidden rounded-2xl border border-white/90 bg-white/75 shadow-soft backdrop-blur-xl transition sm:h-28 sm:w-28 sm:rounded-3xl ${
           highlight ? 'ring-2 ring-terra-400/60' : 'ring-1 ring-cream-200/80'
         }`}
       >
         <span className="pointer-events-none absolute inset-x-2 top-1/2 h-px bg-cream-300/75" />
-        <span className="relative font-serif text-4xl italic tabular-nums text-ink-900 sm:text-5xl">
+        <span className="relative font-serif text-3xl italic tabular-nums text-ink-900 sm:text-5xl">
           {String(value).padStart(2, '0')}
         </span>
       </div>
-      <span className="mt-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-500 sm:text-xs">
+      <span className="mt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-500 sm:text-xs sm:tracking-[0.18em]">
         ✦ {label}
       </span>
     </div>
@@ -189,7 +189,7 @@ export default function LockedVault({
             </button>
           </div>
         ) : (
-          <div className="animate-fade-up mt-8 flex items-start gap-2 sm:gap-4" aria-live="polite">
+          <div className="animate-fade-up mt-8 flex max-w-full items-start justify-center gap-1.5 sm:gap-4" aria-live="polite">
             <Unit value={t.days} label="Gün" />
             <span className="mt-6 font-serif text-2xl text-ink-300 sm:mt-9 sm:text-4xl">:</span>
             <Unit value={t.hours} label="Saat" />

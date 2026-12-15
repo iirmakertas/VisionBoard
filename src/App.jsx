@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ToastProvider, useToast } from './context/ToastContext'
@@ -6,8 +6,28 @@ import { isSupabaseConfigured } from './lib/supabase'
 import { createTemplate, uid } from './lib/board'
 import { deleteBoard, fetchMyBoard } from './lib/boardService'
 import Landing from './components/Landing'
-import BoardEditor from './components/BoardEditor/BoardEditor'
-import LockedVault from './components/LockedVault'
+
+// Editör (Konva + sıkıştırma + konfeti) ve Kilitli Kasa yalnızca giriş yapıldıktan sonra yüklenir
+const BoardEditor = lazy(() => import('./components/BoardEditor/BoardEditor'))
+const LockedVault = lazy(() => import('./components/LockedVault'))
+
+function LoadingScreen() {
+  return (
+    <div className="paper-bg flex min-h-full flex-col items-center justify-center gap-3 p-6 text-ink-700">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/90 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] shadow-softer">
+        <svg viewBox="0 0 64 64" className="h-6 w-6 animate-pulse" aria-hidden>
+          <path
+            d="M32 6 C35 23 41 29 58 32 C41 35 35 41 32 58 C29 41 23 35 6 32 C23 29 29 23 32 6 Z"
+            fill="#ffffff"
+          />
+        </svg>
+      </span>
+      <div className="flex items-center gap-2 text-sm text-ink-500">
+        <Loader2 className="h-4 w-4 animate-spin text-terra-500" /> Zaman kapsülü yükleniyor…
+      </div>
+    </div>
+  )
+}
 
 function buildDraftBoard() {
   const tpl = createTemplate('free')
@@ -35,7 +55,6 @@ function AppRouter() {
   const [loadedForUserId, setLoadedForUserId] = useState(null)
   const [cachedCard, setCachedCard] = useState(null)
 
-  // 10 Saniyelik Demo Kilit Durumu: null | { phase: 'locked' | 'unlocked', unlockDate: Date, blurredPreviewUrl, snapshot }
   const [demoState, setDemoState] = useState(null)
 
   const userId = user?.id ?? null
@@ -52,7 +71,9 @@ function AppRouter() {
       const data = await fetchMyBoard(userId)
       setBoard(data || buildDraftBoard())
     } catch (e) {
-      console.warn('Boards sorgusu başarısız oldu, yeni taslak açılıyor:', e)
+      if (import.meta.env.DEV) {
+        console.warn('Boards sorgusu başarısız oldu, yeni taslak açılıyor:', e)
+      }
       setBoard(buildDraftBoard())
     } finally {
       setLoadedForUserId(userId)
@@ -68,7 +89,7 @@ function AppRouter() {
   const handleReset = async (targetBoardId, isPersisted) => {
     try {
       if (isPersisted && targetBoardId) {
-        await deleteBoard(targetBoardId)
+        await deleteBoard(targetBoardId, userId)
       }
       setDemoState(null)
       setBoard(buildDraftBoard())
@@ -124,21 +145,7 @@ function AppRouter() {
   const isBoardChecking = Boolean(userId && loadedForUserId !== userId)
 
   if (authLoading || isBoardChecking) {
-    return (
-      <div className="paper-bg flex min-h-full flex-col items-center justify-center gap-3 p-6 text-ink-700">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/90 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] shadow-softer">
-          <svg viewBox="0 0 64 64" className="h-6 w-6 animate-pulse" aria-hidden>
-            <path
-              d="M32 6 C35 23 41 29 58 32 C41 35 35 41 32 58 C29 41 23 35 6 32 C23 29 29 23 32 6 Z"
-              fill="#ffffff"
-            />
-          </svg>
-        </span>
-        <div className="flex items-center gap-2 text-sm text-ink-500">
-          <Loader2 className="h-4 w-4 animate-spin text-terra-500" /> Zaman kapsülü yükleniyor…
-        </div>
-      </div>
-    )
+    return <LoadingScreen />
   }
 
   if (!user) {
@@ -159,30 +166,34 @@ function AppRouter() {
   // 1) Demo Modu: 10 Saniyelik Kilitli Kasa veya Açılmış Demo Kapsülü
   if (demoState?.phase === 'locked') {
     return (
-      <LockedVault
-        isDemo
-        unlockDate={demoState.unlockDate}
-        blurredPreviewUrl={demoState.blurredPreviewUrl}
-        board={{ ...demoState.snapshot, is_locked: true, is_open: false }}
-        cachedCard={cachedCard}
-        onOpened={handleDemoOpened}
-        onResetDemo={() => handleResetDemo()}
-        onSignOut={signOut}
-      />
+      <Suspense fallback={<LoadingScreen />}>
+        <LockedVault
+          isDemo
+          unlockDate={demoState.unlockDate}
+          blurredPreviewUrl={demoState.blurredPreviewUrl}
+          board={{ ...demoState.snapshot, is_locked: true, is_open: false }}
+          cachedCard={cachedCard}
+          onOpened={handleDemoOpened}
+          onResetDemo={() => handleResetDemo()}
+          onSignOut={signOut}
+        />
+      </Suspense>
     )
   }
 
   if (demoState?.phase === 'unlocked') {
     return (
-      <BoardEditor
-        key="demo-unlocked-board"
-        board={{ ...demoState.snapshot, is_locked: true, is_open: true }}
-        user={user}
-        readOnly
-        isDemoUnlocked
-        onResetDemo={handleResetDemo}
-        onSignOut={signOut}
-      />
+      <Suspense fallback={<LoadingScreen />}>
+        <BoardEditor
+          key="demo-unlocked-board"
+          board={{ ...demoState.snapshot, is_locked: true, is_open: true }}
+          user={user}
+          readOnly
+          isDemoUnlocked
+          onResetDemo={handleResetDemo}
+          onSignOut={signOut}
+        />
+      </Suspense>
     )
   }
 
@@ -190,21 +201,27 @@ function AppRouter() {
 
   // 2) Gerçek Kilitli Kasa (31 Aralık 2027'ye kadar)
   if (activeBoard.is_locked && !activeBoard.is_open) {
-    return <LockedVault board={activeBoard} cachedCard={cachedCard} onSignOut={signOut} onOpened={loadBoard} />
+    return (
+      <Suspense fallback={<LoadingScreen />}>
+        <LockedVault board={activeBoard} cachedCard={cachedCard} onSignOut={signOut} onOpened={loadBoard} />
+      </Suspense>
+    )
   }
 
   // 3) Pano Editörü (veya 31 Aralık 2027 sonrası açılmış gerçek kapsül)
   return (
-    <BoardEditor
-      key={activeBoard.id}
-      board={activeBoard}
-      user={user}
-      readOnly={Boolean(activeBoard.is_locked && activeBoard.is_open)}
-      onLocked={handleLocked}
-      onDemoLocked={handleDemoLocked}
-      onReset={handleReset}
-      onSignOut={signOut}
-    />
+    <Suspense fallback={<LoadingScreen />}>
+      <BoardEditor
+        key={activeBoard.id}
+        board={activeBoard}
+        user={user}
+        readOnly={Boolean(activeBoard.is_locked && activeBoard.is_open)}
+        onLocked={handleLocked}
+        onDemoLocked={handleDemoLocked}
+        onReset={handleReset}
+        onSignOut={signOut}
+      />
+    </Suspense>
   )
 }
 

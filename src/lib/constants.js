@@ -4,6 +4,9 @@ export const UNLOCK_DATE_ISO = '2027-12-31T00:00:00Z'
 export const UNLOCK_DATE = new Date(UNLOCK_DATE_ISO)
 export const UNLOCK_LABEL = '31 Aralık 2027'
 
+// Prod ortamında 10 sn Demo Kilidini gizlemek isterseniz .env / Vercel içinde VITE_ENABLE_DEMO_LOCK=false yapabilirsiniz
+export const ENABLE_DEMO_LOCK = import.meta.env.VITE_ENABLE_DEMO_LOCK !== 'false'
+
 // Tuvalin mantıksal boyutları (Dikey 3:4 ve Yatay 4:3)
 export const BOARD_WIDTH = 900
 export const BOARD_HEIGHT = 1200

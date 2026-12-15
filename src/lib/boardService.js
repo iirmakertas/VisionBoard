@@ -137,12 +137,9 @@ export async function saveBoard(
   if (background) patch.background_style = background
   if (title) patch.title = title
 
-  const { data, error } = await supabase
-    .from('boards')
-    .update(patch)
-    .eq('id', boardId)
-    .select('id')
-    .maybeSingle()
+  let query = supabase.from('boards').update(patch).eq('id', boardId)
+  if (userId) query = query.eq('user_id', userId)
+  const { data, error } = await query.select('id').maybeSingle()
 
   if (error) throw friendly(error, 'Pano kaydedilemedi.')
 
@@ -180,12 +177,9 @@ export async function lockBoard(
     unlock_date: UNLOCK_DATE_ISO,
   }
 
-  const { data, error } = await supabase
-    .from('boards')
-    .update(lockPatch)
-    .eq('id', targetId)
-    .select('id')
-    .maybeSingle()
+  let lockQuery = supabase.from('boards').update(lockPatch).eq('id', targetId)
+  if (userId) lockQuery = lockQuery.eq('user_id', userId)
+  const { data, error } = await lockQuery.select('id').maybeSingle()
 
   if (error) throw friendly(error, 'Pano kilitlenemedi.')
 
@@ -207,8 +201,10 @@ export async function lockBoard(
   return targetId
 }
 
-export async function deleteBoard(boardId) {
-  const { error } = await supabase.from('boards').delete().eq('id', boardId)
+export async function deleteBoard(boardId, userId) {
+  let q = supabase.from('boards').delete().eq('id', boardId)
+  if (userId) q = q.eq('user_id', userId)
+  const { error } = await q
   if (error) throw friendly(error, 'Pano silinemedi.')
 }
 
@@ -222,12 +218,16 @@ export async function addWish({ boardId, userId, content }) {
   return data
 }
 
-export async function removeWish(id) {
-  const { error } = await supabase.from('wishes').delete().eq('id', id)
+export async function removeWish(id, userId) {
+  let q = supabase.from('wishes').delete().eq('id', id)
+  if (userId) q = q.eq('user_id', userId)
+  const { error } = await q
   if (error) throw friendly(error, 'Dilek silinemedi.')
 }
 
-export async function toggleWish(id, isCompleted) {
-  const { error } = await supabase.from('wishes').update({ is_completed: isCompleted }).eq('id', id)
+export async function toggleWish(id, isCompleted, userId) {
+  let q = supabase.from('wishes').update({ is_completed: isCompleted }).eq('id', id)
+  if (userId) q = q.eq('user_id', userId)
+  const { error } = await q
   if (error) throw friendly(error, 'Dilek güncellenemedi.')
 }

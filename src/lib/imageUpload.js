@@ -2,7 +2,9 @@ import imageCompression from 'browser-image-compression'
 import { supabase, STORAGE_BUCKET } from './supabase'
 import { uid } from './board'
 
-const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp']
+const ACCEPTED_MIMES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/bmp']
+const ACCEPTED_EXT = /\.(jpe?g|png|webp|gif|bmp)$/i
+const HEIC_EXT = /\.(heic|heif)$/i
 
 const PRESETS = {
   photo: { maxSizeMB: 0.1, maxWidthOrHeight: 1000, initialQuality: 0.82 },
@@ -10,32 +12,56 @@ const PRESETS = {
   background: { maxSizeMB: 0.18, maxWidthOrHeight: 1400, initialQuality: 0.84 },
 }
 
+function isHeic(file) {
+  const t = (file.type || '').toLowerCase()
+  return t === 'image/heic' || t === 'image/heif' || HEIC_EXT.test(file.name || '')
+}
+
+function isSupportedImage(file) {
+  if (isHeic(file)) return true
+  if (file.type && ACCEPTED_MIMES.includes(file.type.toLowerCase())) return true
+  return ACCEPTED_EXT.test(file.name || '')
+}
+
 /**
- * Görseli (fotoğraf, özel sticker veya özel arka plan) istemcide browser-image-compression
- * ile WebP formatına sıkıştırır (şeffaflık korunur), Supabase Storage'a yükler.
- * Storage erişilemezse sıkıştırılmış WebP'yi güvenli DataURL olarak döner.
+ * Görseli istemcide browser-image-compression ile WebP formatına sıkıştırır
+ * ve Supabase Storage'a yükler. Storage erişilemezse sıkıştırılmış WebP'yi DataURL döner.
  */
 export async function compressAndUpload(file, { userId, boardId, kind = 'photo' }) {
-  if (!file) throw new Error('Dosya seçilmedi.')
-  if (!ACCEPTED.includes(file.type)) {
-    throw new Error('Desteklenmeyen dosya türü. PNG, JPG veya WebP yükleyin.')
+  if (!file) throw new Error('Lütfen bir görsel seçin.')
+
+  if (!isSupportedImage(file)) {
+    throw new Error('Bu dosya formatı desteklenmiyor. Lütfen JPG, PNG veya WebP görsel seçin.')
   }
-  if (file.size > 25 * 1024 * 1024) {
-    throw new Error('Dosya çok büyük (en fazla 25MB).')
+
+  // Ham dosya için 50 MB üst sınır (istemcide <150 KB WebP'ye sıkıştırılır)
+  if (file.size > 50 * 1024 * 1024) {
+    throw new Error('Görsel boyutu çok yüksek (en fazla 50 MB). Lütfen daha küçük bir fotoğraf seçin.')
   }
 
   const preset = PRESETS[kind] || PRESETS.photo
-
   let compressed
+
   try {
     compressed = await imageCompression(file, {
       ...preset,
       fileType: 'image/webp',
       useWebWorker: true,
     })
-  } catch (e) {
-    console.error(e)
-    throw new Error('Görsel sıkıştırılamadı. Farklı bir görsel deneyin.')
+  } catch {
+    // Mobil Safari / WebView WebWorker kısıtlaması durumunda ana iş parçacığında tekrar dene
+    try {
+      compressed = await imageCompression(file, {
+        ...preset,
+        fileType: 'image/webp',
+        useWebWorker: false,
+      })
+    } catch {
+      if (isHeic(file)) {
+        throw new Error('iPhone HEIC formatı bu tarayıcıda açılamadı. Lütfen fotoğrafı JPG veya PNG olarak yükleyin.')
+      }
+      throw new Error('Görsel işlenirken bir sorun oluştu. Lütfen farklı bir fotoğraf deneyin.')
+    }
   }
 
   const dims = await readDimensions(compressed)
@@ -52,7 +78,9 @@ export async function compressAndUpload(file, { userId, boardId, kind = 'photo' 
       const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path)
       return { url: data.publicUrl, ...dims }
     }
-    console.warn('Storage yüklemesi başarısız oldu, yerel sıkıştırılmış görsel kullanılıyor:', error.message)
+    if (import.meta.env.DEV) {
+      console.warn('Storage yüklemesi başarısız, yerel sıkıştırılmış WebP kullanılıyor:', error.message)
+    }
   }
 
   const dataUrl = await blobToDataUrl(compressed)

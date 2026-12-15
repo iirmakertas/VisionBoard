@@ -26,11 +26,11 @@ function FloatingPolaroid({ className, gradient, label, tag, rotate, iconSrc }) 
 function FlipClockUnit({ value, label, pad = 2, highlight = false }) {
   const formatted = String(value).padStart(pad, '0')
   return (
-    <div className="group relative flex flex-col items-center">
+    <div className="group relative flex min-w-0 flex-col items-center">
       {highlight && (
         <div className="animate-shimmer-glow pointer-events-none absolute -inset-2.5 rounded-3xl bg-gradient-to-tr from-terra-400/30 via-gold-300/45 to-sage-400/30 blur-xl" />
       )}
-      <div className="relative flex h-24 w-full min-w-[4.6rem] items-center justify-center overflow-hidden rounded-3xl border border-white/90 bg-white/75 px-3 shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.95),0_18px_42px_-14px_rgba(148,128,210,0.28)] ring-1 ring-cream-200/80 backdrop-blur-xl transition duration-300 group-hover:-translate-y-1 sm:h-32 sm:min-w-[7.2rem] lg:h-36 lg:min-w-[8.5rem]">
+      <div className="relative flex h-22 w-full min-w-0 items-center justify-center overflow-hidden rounded-2xl border border-white/90 bg-white/75 px-1.5 shadow-[inset_0_1.5px_2px_rgba(255,255,255,0.95),0_18px_42px_-14px_rgba(148,128,210,0.28)] ring-1 ring-cream-200/80 backdrop-blur-xl transition duration-300 group-hover:-translate-y-1 sm:h-32 sm:rounded-3xl sm:px-3 lg:h-36">
         {/* Üst parlak cam yansıması */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/80 to-transparent" />
         {/* İnce gümüş flip çizgisi */}
