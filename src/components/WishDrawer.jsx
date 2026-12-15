@@ -809,20 +809,23 @@ export default function WishDrawer({
         </aside>
       )}
 
-      {/* Mobil & Tablet: sağdan kayan çekmece */}
-      <div className={`fixed inset-0 z-40 lg:hidden ${open ? '' : 'pointer-events-none'}`}>
+      {/* Mobil & Tablet: Aşağıdan Yukarı Açılan Modern Bottom Sheet (alt navigasyon çubuğunun üstünde) */}
+      <div className={`fixed inset-0 z-30 lg:hidden ${open ? '' : 'pointer-events-none'}`}>
         <div
-          className={`absolute inset-0 bg-ink-900/40 backdrop-blur-[2px] transition-opacity ${
+          className={`absolute inset-0 bg-ink-900/30 backdrop-blur-[2px] transition-opacity duration-200 ${
             open ? 'opacity-100' : 'opacity-0'
           }`}
           onClick={onClose}
         />
         <div
-          className={`absolute inset-y-0 right-0 flex w-[90%] max-w-sm flex-col bg-cream-50 p-4 pt-[max(1rem,env(safe-area-inset-top))] shadow-soft transition-transform duration-300 ${
-            open ? 'translate-x-0' : 'translate-x-full'
-          }`}
+          className={` absolute inset-x-0 flex max-h-[68dvh] flex-col rounded-t-3xl border-t border-white/90 bg-cream-50/95 px-4 pb-4 pt-2.5 shadow-[0_-18px_48px_-12px_rgba(116,96,178,0.3)] backdrop-blur-2xl transition-transform duration-300 ${
+            readOnly
+              ? 'bottom-0 pb-[max(1rem,env(safe-area-inset-bottom))]'
+              : 'bottom-[calc(3.9rem+env(safe-area-inset-bottom))]'
+          } ${open ? 'translate-y-0' : 'translate-y-[115%]'}`}
         >
-          {content}
+          <div className="mx-auto mb-2 h-1.5 w-11 shrink-0 rounded-full bg-cream-300/90" />
+          <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
         </div>
       </div>
     </>

@@ -54,10 +54,9 @@ export default function LockedVault({
     setCelebrating(true)
     setTimeout(() => {
       onOpened?.()
-    }, 1500)
+    }, 1850)
   }
 
-  // Demo modunda 10 saniyelik geri sayım bittiğinde kapsülü otomatik olarak konfetiyle aç!
   useEffect(() => {
     if (isDemo && t.done && !autoOpenedRef.current) {
       triggerUnlockReveal()
@@ -86,27 +85,33 @@ export default function LockedVault({
 
   return (
     <div className="paper-bg relative min-h-full overflow-hidden">
-      {celebrating && <ConfettiBurst count={56} />}
+      {celebrating && <ConfettiBurst showGlow />}
 
       <div className="pointer-events-none absolute -left-24 top-20 h-80 w-80 rounded-full bg-[#ffd5eb]/60 blur-3xl" />
       <div className="pointer-events-none absolute -right-24 bottom-10 h-96 w-96 rounded-full bg-[#cde7ff]/65 blur-3xl" />
 
-      <header className="relative mx-auto flex max-w-5xl items-center justify-between px-5 py-5 sm:px-8">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-2xl border border-white/80 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] text-base text-white shadow-softer">
-            ✦
+      <header className="relative mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-4 sm:px-8 sm:py-5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl border border-white/90 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] shadow-softer">
+            <svg viewBox="0 0 64 64" className="h-4 w-4" aria-hidden>
+              <path
+                d="M32 6 C35 23 41 29 58 32 C41 35 35 41 32 58 C29 41 23 35 6 32 C23 29 29 23 32 6 Z"
+                fill="#ffffff"
+              />
+            </svg>
           </span>
-          <span className="font-serif text-2xl italic text-ink-900">Zaman Kapsülü</span>
+          <span className="truncate font-serif text-2xl italic text-ink-900">Zaman Kapsülü</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {isDemo && onResetDemo && (
-            <button type="button" className="btn-ghost px-3.5 py-2 text-xs" onClick={onResetDemo}>
+            <button type="button" className="btn-ghost shrink-0 whitespace-nowrap px-3 py-2 text-xs" onClick={onResetDemo}>
               <RotateCcw className="h-3.5 w-3.5 text-plum-700" />
-              <span>Demo Kilidini Sıfırla (Editöre Dön)</span>
+              <span className="hidden sm:inline">Demo Kilidini Sıfırla (Editöre Dön)</span>
+              <span className="sm:hidden">Editöre Dön</span>
             </button>
           )}
-          <button type="button" className="btn-ghost" onClick={onSignOut}>
+          <button type="button" className="btn-ghost shrink-0 whitespace-nowrap px-3.5 py-2 text-xs sm:text-sm" onClick={onSignOut}>
             <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Çıkış</span>
           </button>
         </div>
@@ -119,32 +124,44 @@ export default function LockedVault({
           </span>
         )}
 
-        {/* Bulanık Kilitli Pano Buzlu Cam İkonu / Önizlemesi */}
+        {/* Bulanık Kilitli Pano -> Mühür Çözülürken Netleşen Sinematik Kart */}
         <div className="animate-fade-up relative">
-          {blurredPreviewUrl && (
-            <div className="mb-5 overflow-hidden rounded-3xl border-2 border-white/90 bg-white/60 p-2 shadow-soft backdrop-blur-xl">
-              <div className="relative h-36 w-28 overflow-hidden rounded-2xl sm:h-44 sm:w-32">
+          {celebrating && (
+            <div className="animate-glow-burst pointer-events-none absolute -inset-10 rounded-full bg-gradient-to-tr from-[#f9b4d4] via-[#d7c4ff] to-[#a8d8ff] blur-2xl" />
+          )}
+
+          {blurredPreviewUrl ? (
+            <div className="relative mb-5 overflow-hidden rounded-3xl border-2 border-white/95 bg-white/70 p-2.5 shadow-soft backdrop-blur-xl transition-transform duration-700">
+              <div className="relative h-40 w-32 overflow-hidden rounded-2xl sm:h-48 sm:w-36">
                 <img
                   src={blurredPreviewUrl}
-                  alt="Bulanık kilitli pano"
-                  className="h-full w-full scale-125 object-cover blur-xl saturate-125"
+                  alt="Kilitli pano önizlemesi"
+                  className={`h-full w-full object-cover transition-all duration-1000 ease-out ${
+                    celebrating ? 'scale-100 blur-0 saturate-100' : 'scale-125 blur-xl saturate-125'
+                  }`}
                 />
-                <div className="absolute inset-0 flex items-center justify-center bg-white/30 backdrop-blur-md">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/90 bg-white/80 text-plum-800 shadow-softer">
-                    {celebrating ? <Unlock className="h-6 w-6 text-terra-500" /> : <Lock className="h-6 w-6" />}
+                <div
+                  className={`absolute inset-0 flex items-center justify-center transition-all duration-700 ${
+                    celebrating ? 'bg-white/5 opacity-0 backdrop-blur-none' : 'bg-white/30 opacity-100 backdrop-blur-md'
+                  }`}
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/90 bg-white/85 text-plum-800 shadow-softer">
+                    <Lock className="h-6 w-6" />
                   </span>
                 </div>
               </div>
             </div>
-          )}
-
-          {!blurredPreviewUrl && (
+          ) : (
             <div className="relative inline-flex">
               <div
-                className="absolute inset-0 animate-ping rounded-full bg-terra-400/25"
-                style={{ animationDuration: '2.6s' }}
+                className="absolute inset-0 animate-ping rounded-full bg-terra-400/30"
+                style={{ animationDuration: celebrating ? '0.9s' : '2.6s' }}
               />
-              <span className="relative flex h-20 w-20 items-center justify-center rounded-full border border-white/90 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] text-white shadow-soft">
+              <span
+                className={`relative flex h-20 w-20 items-center justify-center rounded-full border border-white/95 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] text-white shadow-soft transition-transform duration-500 ${
+                  celebrating ? 'scale-115 rotate-6' : ''
+                }`}
+              >
                 {celebrating ? <Unlock className="h-9 w-9" /> : <Lock className="h-9 w-9" />}
               </span>
             </div>
@@ -152,22 +169,23 @@ export default function LockedVault({
         </div>
 
         <h1 className="animate-fade-up mt-3 font-serif text-4xl italic text-ink-900 sm:text-6xl">
-          {celebrating ? '✦ Kapsülün Açılıyor! ✦' : 'Kapsülün Mühürlü ✦'}
+          {celebrating ? '✦ Hoş Geldin 2027 · Kapsülün Açıldı ✨' : 'Kapsülün Mühürlü ✦'}
         </h1>
         <p className="animate-fade-up mt-2.5 max-w-md text-sm text-ink-500 sm:text-base">
           {celebrating
-            ? 'Hazır ol, hayallerin ve dilek listen şimdi açılıyor…'
+            ? 'Mühür çözüldü! Vizyon panon ve dilek listen şimdi netleşiyor…'
             : isDemo
-              ? '10 saniye sonunda kapsülün konfeti yağmuruyla otomatik açılacak!'
+              ? '10 saniye sonunda kapsülün çok katmanlı konfeti yağmuruyla otomatik açılacak!'
               : `Panon ve dileklerin güvende. ${UNLOCK_LABEL} gecesinde yeniden buluşacaksınız.`}
         </p>
 
         {celebrating || t.done ? (
-          <div className="card animate-fade-up mt-8 flex flex-col items-center p-7">
+          <div className="aura-card-bg animate-fade-up mt-8 flex flex-col items-center rounded-3xl border border-white/95 px-8 py-7 shadow-soft backdrop-blur-xl">
             <Sparkles className="h-8 w-8 text-terra-500" />
-            <p className="mt-2 font-serif text-3xl italic text-ink-900">Zamanı Geldi! 🎉</p>
+            <p className="mt-2 font-serif text-3xl italic text-ink-900">Hoş Geldin 2027 ✨</p>
+            <p className="mt-1 text-xs text-ink-500">Panon ve dilek listen hazır!</p>
             <button type="button" className="btn-accent mt-4 px-8 py-3" onClick={onOpened}>
-              ✦ Kapsülü Şimdi Gör
+              ✦ Panomu Şimdi Gör
             </button>
           </div>
         ) : (
@@ -182,7 +200,6 @@ export default function LockedVault({
           </div>
         )}
 
-        {/* Demo Hızlı Kontroller */}
         {isDemo && !celebrating && (
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             <button type="button" className="btn-accent px-5 py-2.5 text-xs" onClick={triggerUnlockReveal}>
@@ -220,10 +237,12 @@ export default function LockedVault({
         </button>
 
         <p className="mt-6 flex items-center gap-1.5 text-xs text-ink-500">
-          <ShieldCheck className="h-4 w-4 text-plum-700" />
-          {isDemo
-            ? 'Demo modundasın: gerçek panon kalıcı kilitlenmedi, istediğin an editöre dönebilirsin.'
-            : 'İçerik sunucu tarafında da kilitli; açılış tarihine kadar kimse göremez.'}
+          <ShieldCheck className="h-4 w-4 shrink-0 text-plum-700" />
+          <span>
+            {isDemo
+              ? 'Demo modundasın: gerçek panon kalıcı kilitlenmedi, istediğin an editöre dönebilirsin.'
+              : 'İçerik sunucu tarafında da kilitli; açılış tarihine kadar kimse göremez.'}
+          </span>
         </p>
       </main>
 

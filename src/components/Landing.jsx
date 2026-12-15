@@ -86,25 +86,30 @@ export default function Landing() {
       <div className="pointer-events-none absolute bottom-20 left-1/3 h-96 w-96 rounded-full bg-[#e4d6ff]/50 blur-3xl" />
 
       {/* Üst Menü */}
-      <header className="relative mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/80 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] text-lg text-white shadow-softer">
-            ✦
+      <header className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-8 sm:py-6">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/90 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] shadow-softer">
+            <svg viewBox="0 0 64 64" className="h-5 w-5" aria-hidden>
+              <path
+                d="M32 6 C35 23 41 29 58 32 C41 35 35 41 32 58 C29 41 23 35 6 32 C23 29 29 23 32 6 Z"
+                fill="#ffffff"
+              />
+            </svg>
           </span>
-          <div>
-            <span className="block font-serif text-3xl italic leading-none tracking-tight text-ink-900">
+          <div className="min-w-0">
+            <span className="block truncate font-serif text-2xl italic leading-none tracking-tight text-ink-900 sm:text-3xl">
               Zaman Kapsülü
             </span>
-            <span className="text-[11px] font-semibold tracking-[0.2em] uppercase text-ink-500">
-              2027 Dreamy Vision Club ✧
+            <span className="mt-0.5 block truncate text-[10px] font-semibold tracking-[0.18em] text-ink-500 sm:text-[11px]">
+              2027 DREAMY VISION CLUB ✧
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
-          <button className="btn-ghost" onClick={() => setAuthMode('signin')}>
+        <div className="flex shrink-0 items-center gap-2">
+          <button className="btn-ghost shrink-0 whitespace-nowrap px-4 py-2 text-xs sm:px-5 sm:py-2.5 sm:text-sm" onClick={() => setAuthMode('signin')}>
             Giriş Yap
           </button>
-          <button className="btn-accent hidden sm:inline-flex" onClick={() => setAuthMode('signup')}>
+          <button className="btn-accent hidden shrink-0 whitespace-nowrap sm:inline-flex" onClick={() => setAuthMode('signup')}>
             ✦ Kapsül Oluştur
           </button>
         </div>
@@ -115,7 +120,7 @@ export default function Landing() {
         <div className="grid items-center gap-12 lg:grid-cols-12">
           <section className="animate-fade-up text-center lg:col-span-6 lg:text-left">
             <span className="chrome-pill inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide text-plum-800">
-              <Sparkles className="h-3.5 w-3.5 text-terra-500" /> ✦ Soft Y2K Digital Vision Board & Capsule ✧
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-terra-500" /> ✦ Digital Vision Board &amp; Capsule ✧
             </span>
 
             <h1 className="mt-6 font-serif text-5xl leading-[1.03] tracking-tight text-ink-900 sm:text-6xl lg:text-[4.4rem]">

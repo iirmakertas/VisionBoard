@@ -331,13 +331,21 @@ const CanvasStage = forwardRef(function CanvasStage(
   const stageRef = useRef(null)
   const trRef = useRef(null)
   const nodeRefs = useRef(new Map())
+  const pinchRef = useRef(null)
   const [scale, setScale] = useState(0.5)
+  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
 
   const { width: boardW, height: boardH } = getBoardSize(orientation)
 
   const registerNode = useCallback((id, node) => {
     if (node) nodeRefs.current.set(id, node)
     else nodeRefs.current.delete(id)
+  }, [])
+
+  const resetZoom = useCallback(() => {
+    setZoom(1)
+    setPan({ x: 0, y: 0 })
   }, [])
 
   // Kapsayıcıya sığacak şekilde ölçekle
@@ -388,6 +396,36 @@ const CanvasStage = forwardRef(function CanvasStage(
     if (t === t.getStage() || t.name() === 'background') onSelect(null)
   }
 
+  // Mobil iki parmak yakınlaştırma (pinch-to-zoom) ve kaydırma
+  const handleTouchMoveStage = (e) => {
+    const touches = e.evt?.touches
+    if (!touches || touches.length !== 2) return
+    e.evt.preventDefault()
+    const [t1, t2] = [touches[0], touches[1]]
+    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+    const midX = (t1.clientX + t2.clientX) / 2
+    const midY = (t1.clientY + t2.clientY) / 2
+
+    if (!pinchRef.current) {
+      pinchRef.current = { startDist: dist, startZoom: zoom, startMidX: midX, startMidY: midY, startPan: pan }
+      return
+    }
+    const nextZoom = Math.min(2.4, Math.max(1, (dist / pinchRef.current.startDist) * pinchRef.current.startZoom))
+    setZoom(nextZoom)
+    if (nextZoom <= 1.02) {
+      setPan({ x: 0, y: 0 })
+    } else {
+      setPan({
+        x: pinchRef.current.startPan.x + (midX - pinchRef.current.startMidX),
+        y: pinchRef.current.startPan.y + (midY - pinchRef.current.startMidY),
+      })
+    }
+  }
+
+  const handleTouchEndStage = () => {
+    pinchRef.current = null
+  }
+
   // Arka plan: hazır doku ya da özel yüklenen görsel (cover + blur + opacity)
   const isCustomBg = backgroundConfig?.type === 'custom' && Boolean(backgroundConfig?.customSrc)
   const [customBgImg] = useImage(isCustomBg ? backgroundConfig.customSrc : null)
@@ -420,10 +458,21 @@ const CanvasStage = forwardRef(function CanvasStage(
   const isImageLike = selected?.type === 'image' || selected?.type === 'slot'
 
   return (
-    <div ref={wrapRef} className="flex h-full w-full items-center justify-center" style={{ touchAction: 'none' }}>
+    <div
+      ref={wrapRef}
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden ${
+        readOnly ? 'animate-unblur-reveal' : ''
+      }`}
+      style={{ touchAction: 'none' }}
+    >
       <div
-        className="overflow-hidden rounded-2xl shadow-[0_24px_60px_-20px_rgba(40,30,28,0.42)] ring-1 ring-ink-900/10 transition-[width,height] duration-200"
-        style={{ width: boardW * scale, height: boardH * scale }}
+        className="overflow-hidden rounded-2xl shadow-[0_24px_60px_-20px_rgba(116,96,178,0.38)] ring-1 ring-white/90 transition-[width,height] duration-200"
+        style={{
+          width: boardW * scale,
+          height: boardH * scale,
+          transform: zoom !== 1 || pan.x !== 0 || pan.y !== 0 ? `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` : undefined,
+          transformOrigin: 'center center',
+        }}
       >
         <Stage
           ref={stageRef}
@@ -433,6 +482,8 @@ const CanvasStage = forwardRef(function CanvasStage(
           scaleY={scale}
           onMouseDown={deselectIfEmpty}
           onTouchStart={deselectIfEmpty}
+          onTouchMove={handleTouchMoveStage}
+          onTouchEnd={handleTouchEndStage}
         >
           <Layer>
             {/* Opaklık düşürüldüğünde alttan süt beyazı zemin görünsün */}
@@ -531,6 +582,35 @@ const CanvasStage = forwardRef(function CanvasStage(
           </Layer>
         </Stage>
       </div>
+
+      {/* Yakınlaştırma Kontrolü (özellikle mobil/dokunmatik için rahat düzenleme) */}
+      {!readOnly && (
+        <div className="chrome-pill absolute bottom-2 right-2 z-10 flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold text-ink-700 shadow-softer">
+          <button
+            type="button"
+            onClick={() => {
+              const z = Math.max(1, Number((zoom - 0.25).toFixed(2)))
+              setZoom(z)
+              if (z === 1) setPan({ x: 0, y: 0 })
+            }}
+            className="px-1.5 py-0.5 hover:text-terra-600"
+            aria-label="Uzaklaştır"
+          >
+            −
+          </button>
+          <button type="button" onClick={resetZoom} className="px-1 tabular-nums hover:text-terra-600" title="Yakınlaştırmayı sıfırla">
+            %{Math.round(zoom * 100)}
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(2.25, Number((z + 0.25).toFixed(2))))}
+            className="px-1.5 py-0.5 hover:text-terra-600"
+            aria-label="Yakınlaştır"
+          >
+            +
+          </button>
+        </div>
+      )}
     </div>
   )
 })

@@ -254,3 +254,37 @@
 .animate-confetti {
   animation: confetti-fall 2.8s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
 }
+
+@keyframes unblur-reveal {
+  0% {
+    opacity: 0.35;
+    filter: blur(24px) brightness(1.12);
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px) brightness(1);
+    transform: scale(1);
+  }
+}
+.animate-unblur-reveal {
+  animation: unblur-reveal 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes glow-burst {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.55);
+  }
+  60% {
+    opacity: 0.65;
+    transform: scale(1.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+.animate-glow-burst {
+  animation: glow-burst 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

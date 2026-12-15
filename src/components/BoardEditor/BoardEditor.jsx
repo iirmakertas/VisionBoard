@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ImagePlus, Type, Sticker, Palette, LayoutGrid, ListChecks, Lock, Trash2,
   ArrowUpToLine, ArrowDownToLine, RotateCcw, RotateCw, Copy, Replace, PencilLine,
-  Cloud, CloudOff, Loader2, Hourglass, MoreVertical, LogOut, RefreshCcw, Download,
-  X, PartyPopper, SlidersHorizontal, RectangleVertical, RectangleHorizontal, Zap, RotateCcw as ResetIcon,
+  Cloud, CloudOff, Loader2, MoreVertical, LogOut, RefreshCcw, Download,
+  X, Sparkles, SlidersHorizontal, RectangleVertical, RectangleHorizontal, Zap, RotateCcw as ResetIcon,
 } from 'lucide-react'
 import CanvasStage from './CanvasStage'
-import ConfettiBurst from '../ConfettiBurst'
+import ConfettiBurst, { fireY2KCelebration } from '../ConfettiBurst'
 import PhotoPanel from './PhotoPanel'
 import TextPanel from './TextPanel'
 import { StickerPanel, BackgroundPanel, TemplatePanel, TEMPLATE_OPTIONS } from './Panels'
@@ -28,12 +28,21 @@ import {
 import { saveBoard, lockBoard, addWish, removeWish, toggleWish } from '../../lib/boardService'
 import { uploadStoryCard } from '../../lib/imageUpload'
 
-const TOOLS = [
+const DESKTOP_TOOLS = [
   { id: 'template', label: 'Şablon', icon: LayoutGrid },
   { id: 'photo', label: 'Fotoğraf', icon: ImagePlus },
   { id: 'text', label: 'Yazı', icon: Type },
   { id: 'sticker', label: 'Sticker', icon: Sticker },
   { id: 'background', label: 'Zemin', icon: Palette },
+]
+
+// Mobil alt çubuk: Fotoğraf, Sticker, Yazı, Zemin, Şablon ve DİLEK EKLE her zaman görünür!
+const MOBILE_TOOLS = [
+  { id: 'photo', label: 'Fotoğraf', icon: ImagePlus },
+  { id: 'sticker', label: 'Sticker', icon: Sticker },
+  { id: 'text', label: 'Yazı', icon: Type },
+  { id: 'background', label: 'Zemin', icon: Palette },
+  { id: 'template', label: 'Şablon', icon: LayoutGrid },
 ]
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
@@ -91,6 +100,19 @@ function initBgConfig(board) {
   return { type: 'preset', presetId, customSrc: null, blur: 0, opacity: 1 }
 }
 
+function DiamondBadge() {
+  return (
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/90 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] shadow-softer sm:h-9 sm:w-9">
+      <svg viewBox="0 0 64 64" className="h-4 w-4" aria-hidden>
+        <path
+          d="M32 6 C35 23 41 29 58 32 C41 35 35 41 32 58 C29 41 23 35 6 32 C23 29 29 23 32 6 Z"
+          fill="#ffffff"
+        />
+      </svg>
+    </span>
+  )
+}
+
 export default function BoardEditor({
   board,
   user,
@@ -126,11 +148,14 @@ export default function BoardEditor({
   const [photoTarget, setPhotoTarget] = useState(null)
   const [photoFrame, setPhotoFrame] = useState('polaroid')
 
-  // Sağ panel: masaüstünde (>= 1024px) varsayılan açık
-  const [rightOpen, setRightOpen] = useState(() => readOnly || (typeof window !== 'undefined' && window.innerWidth >= 1024))
-  const [rightTab, setRightTab] = useState(() => (readOnly ? 'wishes' : 'wishes'))
+  // Masaüstünde (>= 1024px) sağ panel varsayılan açık; mobilde ise alt bardan Bottom Sheet olarak açılır
+  const [rightOpen, setRightOpen] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth >= 1024,
+  )
+  const [rightTab, setRightTab] = useState('wishes')
   const [menuOpen, setMenuOpen] = useState(false)
   const [starterOpen, setStarterOpen] = useState(() => Boolean(board.isNewDraft && !readOnly))
+  const [welcomeBannerOpen, setWelcomeBannerOpen] = useState(true)
 
   const [saveState, setSaveState] = useState(board.persisted ? 'saved' : 'dirty')
   const [lockOpen, setLockOpen] = useState(false)
@@ -143,7 +168,6 @@ export default function BoardEditor({
   const selected = useMemo(() => items.find((i) => i.id === selectedId) || null, [items, selectedId])
   const background = backgroundConfig.presetId || 'aura-y2k'
 
-  // Bir öğe seçildiğinde masaüstünde sağ panel açıksa ve kullanıcı özellik düzenlemek isterse kolay erişim
   const handleSelectItem = useCallback((id) => {
     setSelectedId(id)
   }, [])
@@ -170,6 +194,7 @@ export default function BoardEditor({
         }
         persistedRef.current = true
         setSaveState('saved')
+        if (!silent) toast.success('Taslak kaydedildi ✦')
         return realId || boardIdRef.current
       } catch (e) {
         setSaveState('error')
@@ -337,6 +362,7 @@ export default function BoardEditor({
 
   /* ---------------- fotoğraf ---------------- */
   const openPhotoFor = (target) => {
+    if (window.innerWidth < 1024) setRightOpen(false)
     setPhotoTarget(target)
     setTool('photo')
   }
@@ -379,7 +405,6 @@ export default function BoardEditor({
       console.warn('Supabase dilek kaydı başarısız, yerel taslak olarak eklendi:', e.message)
     }
 
-    // Veritabanı tablosu henüz kurulmamışsa veya bağlantı hatası varsa yerel olarak anında ekle
     const fallbackWish = {
       id: uid(),
       content: clean,
@@ -476,7 +501,6 @@ export default function BoardEditor({
       setSelectedId(null)
       await nextFrame()
 
-      // Taslağı kalıcı kilitlemeden arka planda kaydet
       persist({ silent: true })
 
       let boardDataUrl = null
@@ -507,7 +531,7 @@ export default function BoardEditor({
       setPendingDemoPayload({ cardBlob: blob, blurredPreviewUrl: boardDataUrl, snapshot })
       setLockOpen(false)
       setStoryCard(blob)
-      toast.info('⚡ Demo kilidi aktif! Kartı inceledikten sonra 10 sn geri sayım başlayacak.')
+      toast.info('⚡ Demo kilidi aktif! Kartı kapattığında 10 sn geri sayım başlayacak.')
     } catch (e) {
       toast.error(e.message || 'Demo kilidi başlatılamadı.')
     } finally {
@@ -538,246 +562,296 @@ export default function BoardEditor({
 
   const toggleTool = (id) => {
     setPhotoTarget(null)
+    if (window.innerWidth < 1024) setRightOpen(false)
     setTool((t) => (t === id ? null : id))
   }
 
   const openRightPanel = (tabName) => {
+    if (window.innerWidth < 1024) setTool(null)
     setRightTab(tabName)
     setRightOpen(true)
   }
 
-  /* ---------------- render ---------------- */
-  const panelTitle = TOOLS.find((t) => t.id === tool)?.label
+  const toggleMobileWishes = () => {
+    setTool(null)
+    if (rightOpen && rightTab === 'wishes') {
+      setRightOpen(false)
+    } else {
+      setRightTab('wishes')
+      setRightOpen(true)
+    }
+  }
 
-  const panel = tool && !readOnly && (
-    <section className="order-2 flex max-h-[45dvh] min-h-0 shrink-0 flex-col border-t border-cream-200 bg-cream-50/95 backdrop-blur-md lg:order-none lg:max-h-none lg:w-[320px] lg:border-r lg:border-t-0">
-      <div className="flex items-center justify-between px-5 pb-2 pt-4">
-        <h3 className="font-serif text-xl font-semibold">{photoTarget ? 'Çerçeveye Fotoğraf' : panelTitle}</h3>
-        <button type="button" className="icon-btn -mr-2 h-8 w-8" onClick={() => toggleTool(tool)} aria-label="Paneli kapat">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-        {tool === 'template' && (
-          <TemplatePanel
-            orientation={orientation}
-            onChangeOrientation={handleChangeOrientation}
-            onApply={(id) => applyTemplate(id)}
-          />
-        )}
-        {tool === 'photo' && (
-          <PhotoPanel
-            userId={user.id}
-            boardId={boardId}
-            onPick={handlePick}
-            target={photoTarget}
-            frame={photoFrame}
-            setFrame={setPhotoFrame}
-          />
-        )}
-        {tool === 'text' && (
-          <TextPanel
-            selected={selected}
-            onAdd={(o) => addItem(newTextItem(o, orientation))}
-            onUpdate={updateItem}
-          />
-        )}
-        {tool === 'sticker' && (
-          <StickerPanel
-            userId={user.id}
-            boardId={boardId}
-            onAdd={(s) => addItem(newStickerItem(s, orientation))}
-            onAddCustom={(cs) => addItem(newCustomStickerItem(cs, orientation))}
-          />
-        )}
-        {tool === 'background' && (
-          <BackgroundPanel
-            userId={user.id}
-            boardId={boardId}
-            backgroundConfig={backgroundConfig}
-            onChangeConfig={setBackgroundConfig}
-          />
-        )}
-      </div>
-    </section>
+  /* ---------------- Araç Paneli İçeriği ---------------- */
+  const panelTitle = DESKTOP_TOOLS.find((t) => t.id === tool)?.label
+
+  const toolBody = (
+    <>
+      {tool === 'template' && (
+        <TemplatePanel
+          orientation={orientation}
+          onChangeOrientation={handleChangeOrientation}
+          onApply={(id) => applyTemplate(id)}
+        />
+      )}
+      {tool === 'photo' && (
+        <PhotoPanel
+          userId={user.id}
+          boardId={boardId}
+          onPick={handlePick}
+          target={photoTarget}
+          frame={photoFrame}
+          setFrame={setPhotoFrame}
+        />
+      )}
+      {tool === 'text' && (
+        <TextPanel
+          selected={selected}
+          onAdd={(o) => addItem(newTextItem(o, orientation))}
+          onUpdate={updateItem}
+        />
+      )}
+      {tool === 'sticker' && (
+        <StickerPanel
+          userId={user.id}
+          boardId={boardId}
+          onAdd={(s) => addItem(newStickerItem(s, orientation))}
+          onAddCustom={(cs) => addItem(newCustomStickerItem(cs, orientation))}
+        />
+      )}
+      {tool === 'background' && (
+        <BackgroundPanel
+          userId={user.id}
+          boardId={boardId}
+          backgroundConfig={backgroundConfig}
+          onChangeConfig={setBackgroundConfig}
+        />
+      )}
+    </>
   )
 
   return (
-    <div className="paper-bg flex h-[100dvh] flex-col">
-      {isDemoUnlocked && <ConfettiBurst count={48} />}
-      {/* Üst bar */}
-      <header className="relative z-30 flex shrink-0 items-center gap-2 border-b border-cream-200/90 bg-cream-50/90 px-3 py-2.5 backdrop-blur-md sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-terra-500 to-plum-700 text-white shadow-softer">
-            <Hourglass className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-serif text-lg font-semibold leading-tight sm:text-xl">
-              {readOnly ? 'Kapsül Açıldı 🎉' : '2027 Vision Board'}
+    <div className="paper-bg flex h-[100dvh] flex-col overflow-hidden">
+      {/* Kapsül açıldığında (hem gerçek açılış hem demo açılışı) çok katmanlı Y2K konfeti şöleni */}
+      {readOnly && <ConfettiBurst showGlow />}
+
+      {/* Üst Navbar: Mobilde sade, tek satır, asla taşmayan kompakt yapı */}
+      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/85 bg-white/75 px-3 backdrop-blur-xl sm:h-16 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+          <DiamondBadge />
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate font-serif text-xl italic leading-none text-ink-900 sm:text-2xl">
+              {readOnly ? 'Hoş Geldin 2027 ✨' : '2027 Vision Board'}
             </p>
             {!readOnly && (
-              <p className="flex items-center gap-1 text-[11px] text-ink-500">
-                {saveState === 'saving' && (
-                  <>
-                    <Loader2 className="h-3 w-3 animate-spin" /> Kaydediliyor…
-                  </>
-                )}
-                {saveState === 'saved' && (
-                  <>
-                    <Cloud className="h-3 w-3 text-sage-500" /> Taslak kaydedildi
-                  </>
-                )}
-                {saveState === 'dirty' && (
-                  <>
-                    <Cloud className="h-3 w-3" /> Değişiklikler…
-                  </>
-                )}
-                {saveState === 'error' && (
-                  <button type="button" className="flex items-center gap-1 text-terra-600 underline" onClick={() => persist()}>
-                    <CloudOff className="h-3 w-3" /> Buluta kaydetmeyi dene
-                  </button>
-                )}
-              </p>
+              <button
+                type="button"
+                onClick={() => persist({ silent: false })}
+                title={
+                  saveState === 'saving'
+                    ? 'Kaydediliyor…'
+                    : saveState === 'error'
+                      ? 'Buluta kaydetmek için dokun'
+                      : 'Taslağı kaydet'
+                }
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
+                  saveState === 'error'
+                    ? 'bg-terra-400/15 text-terra-600 hover:bg-terra-400/25'
+                    : 'bg-white/80 text-ink-500 hover:bg-white'
+                }`}
+              >
+                {saveState === 'saving' && <Loader2 className="h-3.5 w-3.5 animate-spin text-plum-700" />}
+                {saveState === 'saved' && <Cloud className="h-3.5 w-3.5 text-sage-600" />}
+                {saveState === 'dirty' && <Cloud className="h-3.5 w-3.5 text-ink-400" />}
+                {saveState === 'error' && <CloudOff className="h-3.5 w-3.5 text-terra-600" />}
+                <span className="hidden md:inline">
+                  {saveState === 'saving'
+                    ? 'Kaydediliyor…'
+                    : saveState === 'error'
+                      ? 'Kaydet'
+                      : 'Kaydedildi'}
+                </span>
+              </button>
             )}
           </div>
         </div>
 
-        {/* Hızlı Yön Değiştirme (Masaüstü) */}
-        {!readOnly && (
-          <div className="hidden items-center rounded-full border border-cream-300/80 bg-white/80 p-0.5 text-xs sm:flex">
-            <button
-              type="button"
-              onClick={() => handleChangeOrientation('portrait')}
-              className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition ${
-                orientation === 'portrait' ? 'bg-ink-900 text-cream-50' : 'text-ink-500 hover:text-ink-900'
-              }`}
-              title="Dikey Tuval (3:4)"
-            >
-              <RectangleVertical className="h-3.5 w-3.5" /> Dikey
-            </button>
-            <button
-              type="button"
-              onClick={() => handleChangeOrientation('landscape')}
-              className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition ${
-                orientation === 'landscape' ? 'bg-ink-900 text-cream-50' : 'text-ink-500 hover:text-ink-900'
-              }`}
-              title="Yatay Tuval (4:3)"
-            >
-              <RectangleHorizontal className="h-3.5 w-3.5" /> Yatay
-            </button>
-          </div>
-        )}
+        {/* Sağ Aksiyonlar */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Masaüstü Yön Seçici */}
+          {!readOnly && (
+            <div className="hidden items-center rounded-full border border-white/90 bg-white/80 p-0.5 text-xs ring-1 ring-cream-200 lg:flex">
+              <button
+                type="button"
+                onClick={() => handleChangeOrientation('portrait')}
+                className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition ${
+                  orientation === 'portrait' ? 'bg-ink-900 text-white' : 'text-ink-500 hover:text-ink-900'
+                }`}
+              >
+                <RectangleVertical className="h-3.5 w-3.5" /> Dikey
+              </button>
+              <button
+                type="button"
+                onClick={() => handleChangeOrientation('landscape')}
+                className={`flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold transition ${
+                  orientation === 'landscape' ? 'bg-ink-900 text-white' : 'text-ink-500 hover:text-ink-900'
+                }`}
+              >
+                <RectangleHorizontal className="h-3.5 w-3.5" /> Yatay
+              </button>
+            </div>
+          )}
 
-        {/* Sağ Panel: Özellikler & Dilekler Butonları */}
-        {!readOnly && (
+          {/* Masaüstü Özellikler & Dilekler Butonları (Mobilde alt çubukta sabit!) */}
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                if (rightOpen && rightTab === 'props') setRightOpen(false)
+                else openRightPanel('props')
+              }}
+              className={`btn-ghost hidden whitespace-nowrap px-3.5 py-2 text-xs lg:inline-flex ${
+                rightOpen && rightTab === 'props' ? 'ring-2 ring-terra-400/60' : ''
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-terra-500" /> Özellikler
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
-              if (rightOpen && rightTab === 'props') setRightOpen(false)
-              else openRightPanel('props')
+              if (rightOpen && rightTab === 'wishes') setRightOpen(false)
+              else openRightPanel('wishes')
             }}
-            className={`btn-ghost px-3 ${rightOpen && rightTab === 'props' ? 'border-terra-400 bg-white' : ''}`}
-            title="Öğe Özellikleri & Katmanlar"
+            className={`btn-ghost hidden whitespace-nowrap px-3.5 py-2 text-xs lg:inline-flex ${
+              rightOpen && rightTab === 'wishes' ? 'ring-2 ring-terra-400/60' : ''
+            }`}
           >
-            <SlidersHorizontal className="h-4 w-4 text-terra-500" />
-            <span className="hidden md:inline">Özellikler</span>
+            <ListChecks className="h-3.5 w-3.5 text-terra-500" />
+            <span>Dilekler</span>
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-terra-500 px-1 text-[11px] font-bold text-white">
+              {wishes.length}
+            </span>
           </button>
-        )}
 
-        <button
-          type="button"
-          onClick={() => {
-            if (rightOpen && rightTab === 'wishes') setRightOpen(false)
-            else openRightPanel('wishes')
-          }}
-          className={`btn-ghost relative px-3 sm:px-4 ${rightOpen && rightTab === 'wishes' ? 'border-terra-400 bg-white' : ''}`}
-          aria-label="Dilek listesi"
-        >
-          <ListChecks className="h-4 w-4 text-terra-500" />
-          <span className="hidden sm:inline">Dilekler</span>
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-terra-500 px-1 text-[11px] font-semibold text-white">
-            {wishes.length}
-          </span>
-        </button>
-
-        {readOnly ? (
-          <div className="flex items-center gap-2">
-            {isDemoUnlocked && onResetDemo && (
+          {readOnly ? (
+            <>
+              {isDemoUnlocked && onResetDemo && (
+                <button
+                  type="button"
+                  className="btn-accent shrink-0 whitespace-nowrap px-3 py-2 text-xs sm:px-4"
+                  onClick={() => onResetDemo(wishes)}
+                >
+                  <ResetIcon className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Demo Kilidini Sıfırla (Editöre Dön)</span>
+                  <span className="sm:hidden">Editöre Dön</span>
+                </button>
+              )}
               <button
                 type="button"
-                className="btn-accent px-3.5 sm:px-4"
-                onClick={() => onResetDemo(wishes)}
+                className="btn-primary hidden shrink-0 whitespace-nowrap px-4 py-2 text-xs sm:inline-flex"
+                onClick={downloadBoard}
               >
-                <ResetIcon className="h-4 w-4" />
-                <span className="hidden sm:inline">Demo Kilidini Sıfırla (Editöre Dön)</span>
-                <span className="sm:hidden">Editöre Dön</span>
+                <Download className="h-3.5 w-3.5" /> Panoyu İndir
               </button>
-            )}
-            <button type="button" className="btn-primary px-3 sm:px-4" onClick={downloadBoard}>
-              <Download className="h-4 w-4" /> <span className="hidden sm:inline">Panoyu İndir</span>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn-accent shrink-0 whitespace-nowrap px-3.5 py-2 text-xs sm:px-4 sm:py-2.5 sm:text-sm"
+              onClick={() => setLockOpen(true)}
+            >
+              <Lock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">2027’ye Kadar Kilitle</span>
+              <span className="sm:hidden">Kilitle</span>
             </button>
-          </div>
-        ) : (
-          <button type="button" className="btn-accent px-3 sm:px-4" onClick={() => setLockOpen(true)}>
-            <Lock className="h-4 w-4" />
-            <span className="hidden sm:inline">2027’ye Kadar Kilitle</span>
-            <span className="sm:hidden">Kilitle</span>
-          </button>
-        )}
+          )}
 
-        <div className="relative">
-          <button type="button" className="icon-btn" onClick={() => setMenuOpen((o) => !o)} aria-label="Menü">
-            <MoreVertical className="h-5 w-5" />
-          </button>
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-2xl border border-cream-200 bg-white py-1 shadow-soft">
-                {!readOnly && (
+          <div className="relative shrink-0">
+            <button type="button" className="icon-btn" onClick={() => setMenuOpen((o) => !o)} aria-label="Menü">
+              <MoreVertical className="h-5 w-5" />
+            </button>
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+                <div className="absolute right-0 z-20 mt-2 w-60 overflow-hidden rounded-2xl border border-white/90 bg-white/95 py-1.5 shadow-soft backdrop-blur-xl">
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        handleChangeOrientation(orientation === 'portrait' ? 'landscape' : 'portrait')
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-ink-700 hover:bg-cream-100 lg:hidden"
+                    >
+                      {orientation === 'portrait' ? (
+                        <>
+                          <RectangleHorizontal className="h-4 w-4 text-plum-700" /> Yatay Tuvale Geç (4:3)
+                        </>
+                      ) : (
+                        <>
+                          <RectangleVertical className="h-4 w-4 text-plum-700" /> Dikey Tuvale Geç (3:4)
+                        </>
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       setMenuOpen(false)
                       downloadBoard()
                     }}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-cream-100"
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-ink-700 hover:bg-cream-100"
                   >
-                    <Download className="h-4 w-4" /> Taslağı PNG indir
+                    <Download className="h-4 w-4 text-plum-700" /> PNG Olarak İndir
                   </button>
-                )}
-                {!readOnly && (
+                  {readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        fireY2KCelebration()
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-ink-700 hover:bg-cream-100"
+                    >
+                      <Sparkles className="h-4 w-4 text-terra-500" /> Konfetiyi Tekrar Patlat ✨
+                    </button>
+                  )}
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                    >
+                      <RefreshCcw className="h-4 w-4" /> Panoyu Sıfırla
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleReset}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50"
+                    onClick={onSignOut}
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-ink-700 hover:bg-cream-100"
                   >
-                    <RefreshCcw className="h-4 w-4" /> Baştan başla
+                    <LogOut className="h-4 w-4" /> Çıkış Yap
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-cream-100"
-                >
-                  <LogOut className="h-4 w-4" /> Çıkış yap
-                </button>
-              </div>
-            </>
-          )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {/* Masaüstü sol araç çubuğu */}
+      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
+        {/* Masaüstü Sol Araç Çubuğu */}
         {!readOnly && (
-          <nav className="hidden w-20 shrink-0 flex-col items-center gap-1.5 border-r border-cream-200/90 bg-cream-50/80 py-4 backdrop-blur-sm lg:flex">
-            {TOOLS.map(({ id, label, icon: Icon }) => (
+          <nav className="hidden w-20 shrink-0 flex-col items-center gap-1.5 border-r border-white/80 bg-white/65 py-4 backdrop-blur-xl lg:flex">
+            {DESKTOP_TOOLS.map(({ id, label, icon: Icon }) => (
               <button
                 type="button"
                 key={id}
                 onClick={() => toggleTool(id)}
-                className={`flex w-16 flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] font-medium transition ${
-                  tool === id ? 'bg-ink-900 text-cream-50 shadow-softer' : 'text-ink-700 hover:bg-cream-200/70'
+                className={`flex w-16 flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] font-semibold transition ${
+                  tool === id ? 'bg-ink-900 text-white shadow-softer' : 'text-ink-700 hover:bg-white/80'
                 }`}
               >
                 <Icon className="h-5 w-5" />
@@ -787,10 +861,28 @@ export default function BoardEditor({
           </nav>
         )}
 
-        {panel}
+        {/* Masaüstü Sol Açılır Panel */}
+        {tool && !readOnly && (
+          <section className="hidden min-h-0 w-[320px] shrink-0 flex-col border-r border-white/80 bg-white/75 backdrop-blur-xl lg:flex">
+            <div className="flex items-center justify-between px-5 pb-2 pt-4">
+              <h3 className="font-serif text-2xl italic text-ink-900">
+                {photoTarget ? 'Çerçeveye Fotoğraf' : panelTitle}
+              </h3>
+              <button
+                type="button"
+                className="icon-btn -mr-2 h-8 w-8"
+                onClick={() => toggleTool(tool)}
+                aria-label="Paneli kapat"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5">{toolBody}</div>
+          </section>
+        )}
 
-        {/* Tuval alanı */}
-        <main className="relative order-1 min-h-0 flex-1 p-3 sm:p-6 lg:order-none">
+        {/* Tuval Alanı (Mobilde çekmeceler overlay olduğu için her zaman tam boy ve ferah!) */}
+        <main className="relative min-h-0 flex-1 p-2.5 sm:p-5">
           {fontsReady ? (
             <CanvasStage
               ref={stageApi}
@@ -811,10 +903,10 @@ export default function BoardEditor({
             </div>
           )}
 
-          {/* Seçili öğe kayan hızlı araç çubuğu */}
+          {/* Seçili Öğe Kayan Hızlı Araç Çubuğu */}
           {selected && !readOnly && (
-            <div className="absolute inset-x-0 top-2 z-10 flex justify-center px-2 sm:top-4">
-              <div className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-cream-200 bg-white/95 p-1 shadow-soft backdrop-blur">
+            <div className="absolute inset-x-0 top-2 z-10 flex justify-center px-2 sm:top-3">
+              <div className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-white/95 bg-white/95 p-1 shadow-soft backdrop-blur-xl">
                 <ToolbarBtn icon={SlidersHorizontal} label="Özellikler" onClick={() => openRightPanel('props')} />
                 {selected.type === 'text' && (
                   <ToolbarBtn icon={PencilLine} label="Yazı" onClick={() => openRightPanel('props')} />
@@ -830,30 +922,76 @@ export default function BoardEditor({
                 <ToolbarBtn icon={ArrowUpToLine} label="Öne" onClick={() => moveLayer('front')} />
                 <ToolbarBtn icon={ArrowDownToLine} label="Arkaya" onClick={() => moveLayer('back')} />
                 <ToolbarBtn icon={Copy} label="Çoğalt" onClick={duplicateSelected} />
-                <span className="mx-0.5 h-6 w-px bg-cream-200" />
+                <span className="mx-0.5 h-5 w-px bg-cream-200" />
                 <ToolbarBtn icon={Trash2} label="Sil" danger onClick={deleteSelected} />
               </div>
             </div>
           )}
 
-          {readOnly && (
-            <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center px-3">
-              <span className="chrome-pill flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-plum-800 shadow-soft sm:text-sm">
-                {isDemoUnlocked ? (
-                  <>
-                    <Zap className="h-4 w-4 text-terra-500" /> Demo Kapsül Açıldı! Sağdan dileklerini tikleyip test edebilirsin ✦
-                  </>
-                ) : (
-                  <>
-                    <PartyPopper className="h-4 w-4 text-terra-500" /> Bir yıl önceki hayallerin ✦
-                  </>
-                )}
-              </span>
+          {/* Açılış Kutlama Başlığı (Kapsül Açıldığında) */}
+          {readOnly && welcomeBannerOpen && (
+            <div className="animate-fade-up absolute inset-x-0 top-3 z-10 flex justify-center px-3">
+              <div className="chrome-pill flex max-w-md items-center gap-2.5 rounded-full px-4 py-2 text-xs font-semibold text-plum-800 shadow-soft">
+                <button
+                  type="button"
+                  onClick={() => fireY2KCelebration()}
+                  className="shrink-0 text-base transition hover:scale-125"
+                  title="Konfetiyi tekrar patlat"
+                >
+                  ✨
+                </button>
+                <span className="truncate">
+                  {isDemoUnlocked
+                    ? 'Hoş Geldin 2027 · Kapsülün Açıldı! Dileklerini tikleyebilirsin ✦'
+                    : 'Hoş Geldin 2027 · Kapsülün Açıldı ✨'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setWelcomeBannerOpen(false)}
+                  className="shrink-0 rounded-full p-0.5 text-ink-400 hover:text-ink-800"
+                  aria-label="Kapat"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
         </main>
 
-        {/* Sağ Panel: Özellikler + Katmanlar + 2027 Dilek Listesi */}
+        {/* Mobil Yukarı Açılan Araç Çekmecesi (Bottom Sheet - Fotoğraf, Sticker, Yazı, Zemin, Şablon) */}
+        {!readOnly && (
+          <div className={`fixed inset-0 z-30 lg:hidden ${tool ? '' : 'pointer-events-none'}`}>
+            <div
+              className={`absolute inset-0 bg-ink-900/30 backdrop-blur-[2px] transition-opacity duration-200 ${
+                tool ? 'opacity-100' : 'opacity-0'
+              }`}
+              onClick={() => setTool(null)}
+            />
+            <section
+              className={`absolute inset-x-0 bottom-[calc(3.9rem+env(safe-area-inset-bottom))] flex max-h-[65dvh] flex-col rounded-t-3xl border-t border-white/95 bg-cream-50/95 px-4 pb-4 pt-2.5 shadow-[0_-18px_48px_-12px_rgba(116,96,178,0.3)] backdrop-blur-2xl transition-transform duration-300 ${
+                tool ? 'translate-y-0' : 'translate-y-[115%]'
+              }`}
+            >
+              <div className="mx-auto mb-2 h-1.5 w-11 shrink-0 rounded-full bg-cream-300/90" />
+              <div className="flex items-center justify-between pb-2">
+                <h3 className="font-serif text-2xl italic text-ink-900">
+                  {photoTarget ? 'Çerçeveye Fotoğraf' : panelTitle}
+                </h3>
+                <button
+                  type="button"
+                  className="icon-btn -mr-1.5 h-8 w-8"
+                  onClick={() => setTool(null)}
+                  aria-label="Paneli kapat"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-2">{toolBody}</div>
+            </section>
+          </div>
+        )}
+
+        {/* Sağ Panel (Masaüstünde Sidebar, Mobilde Yukarı Açılan Dilek / Özellikler Bottom Sheet) */}
         <WishDrawer
           open={rightOpen}
           onOpen={() => setRightOpen(true)}
@@ -880,61 +1018,113 @@ export default function BoardEditor({
           onDelete={deleteSelected}
           onDeleteById={deleteById}
           onReplacePhoto={() => selected && openPhotoFor(selected)}
-          onOpenTool={(t) => setTool(t)}
+          onOpenTool={(t) => {
+            setRightOpen(false)
+            setTool(t)
+          }}
         />
       </div>
 
-      {/* Mobil alt araç çubuğu */}
-      {!readOnly && (
-        <nav className="order-3 grid shrink-0 grid-cols-5 border-t border-cream-200 bg-cream-50/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-          {TOOLS.map(({ id, label, icon: Icon }) => (
-            <button
-              type="button"
-              key={id}
-              onClick={() => toggleTool(id)}
-              className={`flex flex-col items-center gap-1 py-2 text-[10px] font-medium transition ${
-                tool === id ? 'text-terra-600' : 'text-ink-500'
+      {/* Mobil Alt Navigasyon Çubuğu: Fotoğraf · Sticker · Yazı · Zemin · Şablon · DİLEK EKLE (Asla Kaybolmaz!) */}
+      {!readOnly ? (
+        <nav className="relative z-40 grid shrink-0 grid-cols-6 border-t border-white/90 bg-white/90 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden">
+          {MOBILE_TOOLS.map(({ id, label, icon: Icon }) => {
+            const active = tool === id
+            return (
+              <button
+                type="button"
+                key={id}
+                onClick={() => toggleTool(id)}
+                className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition ${
+                  active ? 'text-terra-600' : 'text-ink-500'
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-10 items-center justify-center rounded-full transition ${
+                    active ? 'bg-terra-400/20 text-terra-600' : ''
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="max-w-full truncate">{label}</span>
+              </button>
+            )
+          })}
+
+          {/* Her Zaman Erişilebilir "Dilek Ekle" Sekmesi */}
+          <button
+            type="button"
+            onClick={toggleMobileWishes}
+            className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition ${
+              rightOpen && rightTab === 'wishes' ? 'text-plum-800' : 'text-terra-600'
+            }`}
+          >
+            <span
+              className={`relative flex h-7 w-10 items-center justify-center rounded-full transition ${
+                rightOpen && rightTab === 'wishes'
+                  ? 'bg-gradient-to-r from-[#f69ec6] to-[#c6a6f9] text-white shadow-softer'
+                  : 'bg-terra-400/15 text-terra-600'
               }`}
             >
-              <span className={`flex h-8 w-11 items-center justify-center rounded-full transition ${tool === id ? 'bg-terra-500/15' : ''}`}>
-                <Icon className="h-5 w-5" />
+              <ListChecks className="h-4 w-4" />
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-plum-700 px-1 text-[9px] font-bold text-white">
+                {wishes.length}
               </span>
-              {label}
-            </button>
-          ))}
+            </span>
+            <span className="max-w-full truncate">Dilek Ekle</span>
+          </button>
         </nav>
+      ) : (
+        /* Açılmış Kapsül Mobil Alt Barı: Dilekleri Tikle & Panoyu İndir */
+        <div className="relative z-40 flex shrink-0 items-center gap-2.5 border-t border-white/90 bg-white/90 px-4 py-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] backdrop-blur-2xl lg:hidden">
+          <button
+            type="button"
+            onClick={() => setRightOpen((o) => !o)}
+            className="btn-accent flex-1 py-2.5 text-xs"
+          >
+            <ListChecks className="h-4 w-4" />
+            2027 Dilek Listem ({wishes.length})
+          </button>
+          <button type="button" onClick={downloadBoard} className="btn-ghost shrink-0 px-4 py-2.5 text-xs">
+            <Download className="h-4 w-4" /> İndir
+          </button>
+        </div>
       )}
 
-      {/* Başlangıç Modu & Yön Seçimi Modalı (15'li / 30'lu / Sınırsız + Dikey / Yatay) */}
+      {/* Başlangıç Modu & Yön Seçimi Modalı */}
       {starterOpen && !readOnly && (
         <div
-          className="fixed inset-0 z-40 flex items-end justify-center bg-ink-900/50 backdrop-blur-sm sm:items-center sm:p-6"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-ink-900/45 backdrop-blur-sm sm:items-center sm:p-6"
           onMouseDown={(e) => e.target === e.currentTarget && setStarterOpen(false)}
         >
-          <div className="animate-sheet-in sm:animate-fade-up w-full max-w-2xl rounded-t-3xl border border-white/70 bg-cream-50 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-soft sm:rounded-3xl sm:p-8">
+          <div className="aura-card-bg animate-sheet-in sm:animate-fade-up w-full max-w-2xl rounded-t-3xl border border-white/90 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-soft sm:rounded-3xl sm:p-8">
             <div className="flex items-start justify-between">
               <div>
-                <span className="inline-block rounded-full bg-gold-100 px-3 py-0.5 text-xs font-semibold text-plum-800">
-                  Yeni Vizyon Panosu
+                <span className="chrome-pill inline-block rounded-full px-3 py-0.5 text-xs font-semibold text-plum-800">
+                  ✦ Yeni Vizyon Panosu
                 </span>
-                <h2 className="mt-2 font-serif text-3xl font-semibold">Tuvalini nasıl başlatmak istersin?</h2>
+                <h2 className="mt-2 font-serif text-3xl italic text-ink-900">Tuvalini nasıl başlatmak istersin?</h2>
                 <p className="mt-1 text-sm text-ink-500">
                   Önce yönü seç, ardından 15’li kolaj, 30’lu büyük pano veya sınırsız serbest tuvalle başla.
                 </p>
               </div>
-              <button type="button" className="icon-btn -mr-2 -mt-2" onClick={() => setStarterOpen(false)} aria-label="Kapat">
+              <button
+                type="button"
+                className="icon-btn -mr-2 -mt-2"
+                onClick={() => setStarterOpen(false)}
+                aria-label="Kapat"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            {/* Yön Seçimi */}
-            <div className="mt-5 flex items-center gap-2 rounded-2xl border border-cream-200 bg-white/80 p-2">
+            <div className="mt-5 flex items-center gap-2 rounded-2xl border border-white/90 bg-white/75 p-2">
               <span className="px-2 text-xs font-semibold text-ink-500">Tuval Yönü:</span>
               <button
                 type="button"
                 onClick={() => handleChangeOrientation('portrait')}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
-                  orientation === 'portrait' ? 'bg-ink-900 text-cream-50 shadow-softer' : 'text-ink-700 hover:bg-cream-100'
+                  orientation === 'portrait' ? 'bg-ink-900 text-white shadow-softer' : 'text-ink-700 hover:bg-cream-100'
                 }`}
               >
                 <RectangleVertical className="h-4 w-4" /> Dikey (3:4)
@@ -943,31 +1133,30 @@ export default function BoardEditor({
                 type="button"
                 onClick={() => handleChangeOrientation('landscape')}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
-                  orientation === 'landscape' ? 'bg-ink-900 text-cream-50 shadow-softer' : 'text-ink-700 hover:bg-cream-100'
+                  orientation === 'landscape' ? 'bg-ink-900 text-white shadow-softer' : 'text-ink-700 hover:bg-cream-100'
                 }`}
               >
                 <RectangleHorizontal className="h-4 w-4" /> Yatay (4:3)
               </button>
             </div>
 
-            {/* 3 Mod Kartı */}
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {TEMPLATE_OPTIONS.map(({ id, badge, title, desc, icon: Icon }) => (
                 <button
                   type="button"
                   key={id}
                   onClick={() => applyTemplate(id, { askConfirm: false, customOrientation: orientation })}
-                  className="group flex flex-col items-start rounded-2xl border border-cream-200 bg-white p-4 text-left transition hover:-translate-y-1 hover:border-gold-400 hover:shadow-soft"
+                  className="group flex flex-col items-start rounded-2xl border border-white/90 bg-white/85 p-4 text-left shadow-softer transition hover:-translate-y-1 hover:bg-white hover:shadow-soft"
                 >
                   <div className="flex w-full items-center justify-between">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-100/80 text-terra-600 transition group-hover:bg-terra-500 group-hover:text-white">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cream-100 text-plum-800 transition group-hover:bg-terra-500 group-hover:text-white">
                       <Icon className="h-5 w-5" />
                     </span>
                     <span className="rounded-full bg-cream-100 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700">
                       {badge}
                     </span>
                   </div>
-                  <span className="mt-3 font-serif text-lg font-semibold text-ink-900">{title}</span>
+                  <span className="mt-3 font-serif text-xl italic text-ink-900">{title}</span>
                   <span className="mt-1 text-xs leading-relaxed text-ink-500">{desc}</span>
                 </button>
               ))}
@@ -1016,11 +1205,11 @@ function ToolbarBtn({ icon: Icon, label, onClick, danger }) {
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition active:scale-95 ${
-        danger ? 'text-red-600 hover:bg-red-50' : 'text-ink-700 hover:bg-cream-200'
+      className={`flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition active:scale-95 ${
+        danger ? 'text-red-600 hover:bg-red-50' : 'text-ink-700 hover:bg-cream-100'
       }`}
     >
-      <Icon className="h-4 w-4" />
+      <Icon className="h-3.5 w-3.5" />
       <span className="hidden xl:inline">{label}</span>
     </button>
   )

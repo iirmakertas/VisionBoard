@@ -126,8 +126,13 @@ function AppRouter() {
   if (authLoading || isBoardChecking) {
     return (
       <div className="paper-bg flex min-h-full flex-col items-center justify-center gap-3 p-6 text-ink-700">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/80 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] text-xl text-white shadow-softer">
-          ✦
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/90 bg-gradient-to-br from-[#f8a5cb] via-[#c7a8fa] to-[#98ceff] shadow-softer">
+          <svg viewBox="0 0 64 64" className="h-6 w-6 animate-pulse" aria-hidden>
+            <path
+              d="M32 6 C35 23 41 29 58 32 C41 35 35 41 32 58 C29 41 23 35 6 32 C23 29 29 23 32 6 Z"
+              fill="#ffffff"
+            />
+          </svg>
         </span>
         <div className="flex items-center gap-2 text-sm text-ink-500">
           <Loader2 className="h-4 w-4 animate-spin text-terra-500" /> Zaman kapsülü yükleniyor…
