@@ -70,7 +70,7 @@ export default function Landing() {
       icon: Lock,
       badge: '✦ 03',
       title: 'Kapsülü Mühürle',
-      text: `Panonu ${UNLOCK_LABEL}’ye kadar kilitle (veya 10 saniyelik Demo Kilidi ile açılış kutlamasını hemen dene!).`,
+      text: `Panonu ${UNLOCK_LABEL}’ye kadar kilitle; o gece gelene dek kapsülün güvenle mühürlü kalsın.`,
     },
     {
       icon: Share2,

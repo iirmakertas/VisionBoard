@@ -56,15 +56,12 @@ function AppRouter() {
   const [loadedForUserId, setLoadedForUserId] = useState(null)
   const [cachedCard, setCachedCard] = useState(null)
 
-  const [demoState, setDemoState] = useState(null)
-
   const userId = user?.id ?? null
 
   const loadBoard = useCallback(async () => {
     if (!userId) {
       setBoard(null)
       setLoadedForUserId(null)
-      setDemoState(null)
       return
     }
 
@@ -92,7 +89,6 @@ function AppRouter() {
       if (isPersisted && targetBoardId) {
         await deleteBoard(targetBoardId, userId)
       }
-      setDemoState(null)
       setBoard(buildDraftBoard())
       toast.info('Pano sıfırlandı. Yeni bir başlangıç seçebilirsin ✦')
     } catch (e) {
@@ -104,44 +100,6 @@ function AppRouter() {
     if (cardBlob) setCachedCard(cardBlob)
     await loadBoard()
   }
-
-  const handleDemoLocked = useCallback(({ cardBlob, blurredPreviewUrl, snapshot }) => {
-    if (cardBlob) setCachedCard(cardBlob)
-    setDemoState({
-      phase: 'locked',
-      unlockDate: new Date(Date.now() + 10_000),
-      blurredPreviewUrl,
-      snapshot,
-    })
-  }, [])
-
-  const handleDemoOpened = useCallback(() => {
-    setDemoState((prev) => (prev ? { ...prev, phase: 'unlocked' } : null))
-    toast.success('✦ Demo kapsülün açıldı! Dileklerini işaretleyip test edebilirsin.')
-  }, [toast])
-
-  const handleResetDemo = useCallback(
-    (updatedWishes) => {
-      if (demoState?.snapshot) {
-        const nextWishes = Array.isArray(updatedWishes) ? updatedWishes : demoState.snapshot.wishes
-        setBoard({
-          ...demoState.snapshot,
-          wishes: nextWishes,
-          wish_count: nextWishes.length,
-          canvas_json: {
-            ...demoState.snapshot.canvas_json,
-            wishes_backup: nextWishes,
-          },
-          is_locked: false,
-          is_open: true,
-          isNewDraft: false,
-        })
-      }
-      setDemoState(null)
-      toast.info('Demo kilidi sıfırlandı · Editöre döndün ✦')
-    },
-    [demoState, toast],
-  )
 
   const isBoardChecking = Boolean(userId && loadedForUserId !== userId)
 
@@ -174,43 +132,9 @@ function AppRouter() {
     )
   }
 
-  // 1) Demo Modu: 10 Saniyelik Kilitli Kasa veya Açılmış Demo Kapsülü
-  if (demoState?.phase === 'locked') {
-    return (
-      <Suspense fallback={<LoadingScreen />}>
-        <LockedVault
-          isDemo
-          unlockDate={demoState.unlockDate}
-          blurredPreviewUrl={demoState.blurredPreviewUrl}
-          board={{ ...demoState.snapshot, is_locked: true, is_open: false }}
-          cachedCard={cachedCard}
-          onOpened={handleDemoOpened}
-          onResetDemo={() => handleResetDemo()}
-          onSignOut={signOut}
-        />
-      </Suspense>
-    )
-  }
-
-  if (demoState?.phase === 'unlocked') {
-    return (
-      <Suspense fallback={<LoadingScreen />}>
-        <BoardEditor
-          key="demo-unlocked-board"
-          board={{ ...demoState.snapshot, is_locked: true, is_open: true }}
-          user={user}
-          readOnly
-          isDemoUnlocked
-          onResetDemo={handleResetDemo}
-          onSignOut={signOut}
-        />
-      </Suspense>
-    )
-  }
-
   const activeBoard = board || buildDraftBoard()
 
-  // 2) Gerçek Kilitli Kasa (31 Aralık 2027'ye kadar)
+  // Kilitli Kasa (31 Aralık 2027'ye kadar)
   if (activeBoard.is_locked && !activeBoard.is_open) {
     return (
       <Suspense fallback={<LoadingScreen />}>
@@ -219,7 +143,7 @@ function AppRouter() {
     )
   }
 
-  // 3) Pano Editörü (veya 31 Aralık 2027 sonrası açılmış gerçek kapsül)
+  // Pano Editörü (veya 31 Aralık 2027 sonrası açılmış kapsül)
   return (
     <Suspense fallback={<LoadingScreen />}>
       <BoardEditor
@@ -228,7 +152,6 @@ function AppRouter() {
         user={user}
         readOnly={Boolean(activeBoard.is_locked && activeBoard.is_open)}
         onLocked={handleLocked}
-        onDemoLocked={handleDemoLocked}
         onReset={handleReset}
         onSignOut={signOut}
       />
