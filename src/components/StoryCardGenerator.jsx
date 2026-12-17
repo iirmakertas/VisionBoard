@@ -35,20 +35,29 @@ function drawCover(ctx, img, w, h) {
   ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh)
 }
 
+function releaseCanvas(c) {
+  if (!c) return
+  c.width = 0
+  c.height = 0
+}
+
 /**
- * Pikselleşme olmadan kadifemsi yoğun bulanıklaştırma:
- * çok adımlı piramit küçültme/büyütme + tarayıcı destekliyorsa ek Gaussian geçişi.
+ * Pikselleşme ve mobil Safari bellek aşımı olmadan kadifemsi yoğun bulanıklaştırma:
+ * Önce düşük çözünürlüklü çalışma tuvaline alır, piramit küçültme/büyütme sırasında
+ * her ara tuvali anında serbest bırakır.
  */
 function heavyBlur(img, w, h, factor = 44) {
-  let cur = makeCanvas(w, h)
+  const workW = Math.max(64, Math.round(w / 3))
+  const workH = Math.max(64, Math.round(h / 3))
+  let cur = makeCanvas(workW, workH)
   const firstCtx = cur.getContext('2d')
   firstCtx.imageSmoothingEnabled = true
   firstCtx.imageSmoothingQuality = 'high'
-  drawCover(firstCtx, img, w, h)
+  drawCover(firstCtx, img, workW, workH)
 
-  let cw = w
-  let ch = h
-  const tw = w / factor
+  let cw = workW
+  let ch = workH
+  const tw = Math.max(12, w / factor)
   while (cw / 1.6 >= tw) {
     cw /= 1.6
     ch /= 1.6
@@ -57,9 +66,10 @@ function heavyBlur(img, w, h, factor = 44) {
     nctx.imageSmoothingEnabled = true
     nctx.imageSmoothingQuality = 'high'
     nctx.drawImage(cur, 0, 0, next.width, next.height)
+    releaseCanvas(cur)
     cur = next
   }
-  while (cw * 1.6 <= w) {
+  while (cw * 1.6 <= workW) {
     cw *= 1.6
     ch *= 1.6
     const next = makeCanvas(cw, ch)
@@ -67,6 +77,7 @@ function heavyBlur(img, w, h, factor = 44) {
     nctx.imageSmoothingEnabled = true
     nctx.imageSmoothingQuality = 'high'
     nctx.drawImage(cur, 0, 0, next.width, next.height)
+    releaseCanvas(cur)
     cur = next
   }
 
@@ -75,13 +86,59 @@ function heavyBlur(img, w, h, factor = 44) {
   octx.imageSmoothingEnabled = true
   octx.imageSmoothingQuality = 'high'
   if ('filter' in octx) {
-    octx.filter = 'blur(16px)'
+    octx.filter = 'blur(14px)'
     octx.drawImage(cur, -28, -28, w + 56, h + 56)
     octx.filter = 'none'
   } else {
     octx.drawImage(cur, 0, 0, w, h)
   }
+  releaseCanvas(cur)
   return out
+}
+
+function dataUrlToBlob(dataUrl) {
+  const parts = dataUrl.split(',')
+  const mimeMatch = parts[0]?.match(/:(.*?);/)
+  const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg'
+  const binary = atob(parts[1] || '')
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new Blob([bytes], { type: mime })
+}
+
+function canvasToBlobSafe(canvas) {
+  return new Promise((resolve, reject) => {
+    const tryFallbackDataUrl = () => {
+      try {
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.92)
+        resolve(dataUrlToBlob(dataUrl))
+      } catch (err) {
+        reject(err || new Error('Kart oluşturulamadı.'))
+      }
+    }
+
+    if (!canvas.toBlob) {
+      tryFallbackDataUrl()
+      return
+    }
+
+    canvas.toBlob((pngBlob) => {
+      if (pngBlob) {
+        resolve(pngBlob)
+        return
+      }
+      canvas.toBlob(
+        (jpgBlob) => {
+          if (jpgBlob) resolve(jpgBlob)
+          else tryFallbackDataUrl()
+        },
+        'image/jpeg',
+        0.92,
+      )
+    }, 'image/png')
+  })
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -235,9 +292,8 @@ export async function generateStoryCard({ boardDataUrl, wishCount }) {
   roundRect(ctx, cx, cy, cw, ch, radius)
   ctx.clip()
   if (blurred) {
-    const extra = heavyBlur(blurred, STORY_W, STORY_H, 22)
-    ctx.globalAlpha = 0.9
-    ctx.drawImage(extra, 0, 0)
+    ctx.globalAlpha = 0.92
+    ctx.drawImage(blurred, -18, -18, STORY_W + 36, STORY_H + 36)
     ctx.globalAlpha = 1
   }
   const glass = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch)
@@ -313,9 +369,13 @@ export async function generateStoryCard({ boardDataUrl, wishCount }) {
   ctx.fillText(`✦  ${SITE_DOMAIN}  ✦`, STORY_W / 2, pillY + 44)
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
 
-  return new Promise((resolve, reject) =>
-    c.toBlob((b) => (b ? resolve(b) : reject(new Error('Kart oluşturulamadı.'))), 'image/png'),
-  )
+  if (blurred) releaseCanvas(blurred)
+
+  try {
+    return await canvasToBlobSafe(c)
+  } finally {
+    releaseCanvas(c)
+  }
 }
 
 export function downloadBlob(blob, filename = 'zaman-kapsulu-2027-story.png') {

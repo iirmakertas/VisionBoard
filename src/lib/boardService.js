@@ -4,10 +4,27 @@ import { UNLOCK_DATE_ISO } from './constants'
 function friendly(error, fallback) {
   if (!error) return new Error(fallback)
   const msg = error.message || ''
-  if (msg.includes('kilitli') || msg.includes('row-level security')) {
+  const code = error.code || ''
+
+  if (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes("Could not find the table 'public.boards'") ||
+    msg.includes('relation "public.boards" does not exist')
+  ) {
+    return new Error(
+      "Veritabanı tabloları henüz kurulmamış: Supabase panelinde SQL Editor'ü açıp supabase/schema.sql dosyasını çalıştırın.",
+    )
+  }
+  if (msg.includes('JWT expired') || msg.includes('invalid claim: missing sub')) {
+    return new Error('Oturum süren doldu. Taslağın cihazında güvende; sayfayı yenileyip tekrar giriş yap.')
+  }
+  if (msg.includes('kilitli') || msg.includes('Kilitli pano')) {
     return new Error('Bu pano kilitli, değişiklik yapılamaz.')
   }
-  if (msg.includes('Failed to fetch')) return new Error('Bağlantı hatası. İnternetini kontrol et.')
+  if (msg.includes('Failed to fetch')) {
+    return new Error('Bağlantı hatası. İnternetini kontrol edip tekrar dene.')
+  }
   return new Error(`${fallback} (${msg})`)
 }
 
@@ -92,7 +109,7 @@ export async function fetchMyBoard(userId) {
   return {
     id: row.id,
     title: row.title,
-    background_style: row.background_style || 'linen',
+    background_style: row.background_style || 'aura-y2k',
     is_locked: Boolean(row.is_locked),
     unlock_date: row.unlock_date,
     locked_card_url: row.locked_card_url,
@@ -105,99 +122,233 @@ export async function fetchMyBoard(userId) {
   }
 }
 
+/**
+ * ÖNEMLİ: schema.sql içinde canvas_json sütununda SELECT yetkisi gizlilik için kapalıdır.
+ * PostgreSQL'de `.upsert()` (ON CONFLICT DO UPDATE SET canvas_json = EXCLUDED.canvas_json)
+ * EXCLUDED.canvas_json okuması nedeniyle SELECT yetkisi ister ve 42501 hatası verir!
+ * Bu yüzden önce mevcut satırı `id` üzerinden kontrol edip saf INSERT veya saf UPDATE
+ * (return=minimal, RETURNING olmadan) çalıştırıyoruz.
+ */
 export async function createBoard({ id, userId, background, items, orientation, backgroundConfig, wishesBackup }) {
-  const payload = {
-    user_id: userId,
-    background_style: background || 'linen',
-    canvas_json: buildCanvasPayload({ items, orientation, backgroundConfig, wishesBackup }),
-  }
-  if (id) payload.id = id
+  if (!supabase || !userId) throw new Error('Oturum bulunamadı. Lütfen tekrar giriş yapın.')
 
-  const { data, error } = await supabase
+  const canvasPayload = buildCanvasPayload({ items, orientation, backgroundConfig, wishesBackup })
+  const bgStyle = background || 'aura-y2k'
+
+  // 1) Kullanıcının zaten bir panosu var mı kontrol et (sadece id ve is_locked okunur)
+  const existingRes = await supabase
     .from('boards')
-    .upsert(payload, { onConflict: 'user_id' })
-    .select('id, title, background_style, is_locked, unlock_date, locked_card_url, created_at')
-    .single()
-  if (error) throw friendly(error, 'Pano oluşturulamadı.')
-  return { ...data, persisted: true }
+    .select('id, is_locked')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (existingRes.error) {
+    throw friendly(existingRes.error, 'Pano oluşturulamadı.')
+  }
+
+  if (existingRes.data?.id) {
+    if (!existingRes.data.is_locked) {
+      const updRes = await supabase
+        .from('boards')
+        .update({
+          background_style: bgStyle,
+          canvas_json: canvasPayload,
+        })
+        .eq('id', existingRes.data.id)
+        .eq('user_id', userId)
+
+      if (updRes.error) throw friendly(updRes.error, 'Pano kaydedilemedi.')
+    }
+    return { id: existingRes.data.id, persisted: true }
+  }
+
+  // 2) Kayıt yoksa saf INSERT çalıştır (RETURNING / ON CONFLICT yok -> sütun gizliliğiyle %100 uyumlu)
+  const newId =
+    id ||
+    (typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-0000-4000-8000-000000000000`)
+
+  const insRes = await supabase.from('boards').insert({
+    id: newId,
+    user_id: userId,
+    background_style: bgStyle,
+    canvas_json: canvasPayload,
+  })
+
+  if (insRes.error) {
+    // Eşzamanlı iki kayıt isteği çakıştıysa (23505 unique_violation), mevcut satırı bulup güncelle
+    if (insRes.error.code === '23505') {
+      const retryExisting = await supabase
+        .from('boards')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle()
+
+      if (retryExisting.data?.id) {
+        const upd = await supabase
+          .from('boards')
+          .update({
+            background_style: bgStyle,
+            canvas_json: canvasPayload,
+          })
+          .eq('id', retryExisting.data.id)
+          .eq('user_id', userId)
+        if (upd.error) throw friendly(upd.error, 'Pano kaydedilemedi.')
+        return { id: retryExisting.data.id, persisted: true }
+      }
+    }
+    throw friendly(insRes.error, 'Pano oluşturulamadı.')
+  }
+
+  return { id: newId, persisted: true }
 }
 
 export async function saveBoard(
   boardId,
   { userId, background, items, orientation, backgroundConfig, wishesBackup, title, persisted = true },
 ) {
-  if (!persisted && userId) {
-    const created = await createBoard({ id: boardId, userId, background, items, orientation, backgroundConfig, wishesBackup })
+  if (!supabase || !userId) throw new Error('Oturum bulunamadı.')
+
+  if (!persisted) {
+    const created = await createBoard({
+      id: boardId,
+      userId,
+      background,
+      items,
+      orientation,
+      backgroundConfig,
+      wishesBackup,
+    })
     return created.id
   }
 
+  // Satırın gerçekten sunucuda var olduğundan emin ol
+  const checkRes = await supabase
+    .from('boards')
+    .select('id')
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (checkRes.error) throw friendly(checkRes.error, 'Pano kaydedilemedi.')
+
+  if (!checkRes.data?.id) {
+    const created = await createBoard({
+      id: boardId,
+      userId,
+      background,
+      items,
+      orientation,
+      backgroundConfig,
+      wishesBackup,
+    })
+    return created.id
+  }
+
+  const realId = checkRes.data.id
   const patch = {
     canvas_json: buildCanvasPayload({ items, orientation, backgroundConfig, wishesBackup }),
   }
   if (background) patch.background_style = background
   if (title) patch.title = title
 
-  let query = supabase.from('boards').update(patch).eq('id', boardId)
-  if (userId) query = query.eq('user_id', userId)
-  const { data, error } = await query.select('id').maybeSingle()
+  const { error } = await supabase
+    .from('boards')
+    .update(patch)
+    .eq('id', realId)
+    .eq('user_id', userId)
 
   if (error) throw friendly(error, 'Pano kaydedilemedi.')
+  return realId
+}
 
-  if (!data && userId) {
-    const created = await createBoard({ id: boardId, userId, background, items, orientation, backgroundConfig, wishesBackup })
-    return created.id
+/**
+ * Yerel taslakta biriken dilekleri (pano henüz kilitlenmeden önce!) public.wishes tablosuna eşitler.
+ * Böylece pano kilitlendiğinde get_my_board() doğru dilek sayısını döner.
+ */
+export async function syncLocalWishesToBoard(boardId, userId, wishesList) {
+  if (!supabase || !boardId || !userId || !Array.isArray(wishesList) || wishesList.length === 0) return
+
+  try {
+    const existingRes = await supabase
+      .from('wishes')
+      .select('id, content')
+      .eq('board_id', boardId)
+      .eq('user_id', userId)
+
+    if (existingRes.error) return
+
+    const existingContents = new Set(
+      (existingRes.data || []).map((w) => (w.content || '').trim().toLowerCase()),
+    )
+
+    const toInsert = wishesList
+      .map((w) => (typeof w?.content === 'string' ? w.content.trim() : ''))
+      .filter((c) => c.length > 0 && c.length <= 200 && !existingContents.has(c.toLowerCase()))
+      .map((content) => ({
+        board_id: boardId,
+        user_id: userId,
+        content,
+      }))
+
+    if (toInsert.length > 0) {
+      await supabase.from('wishes').insert(toInsert)
+    }
+  } catch {
+    /* dilek eşitlemesi başarısız olsa bile canvas_json.wishes_backup içinde yedeği korunur */
   }
-
-  return data?.id || boardId
 }
 
 export async function lockBoard(
   boardId,
-  { userId, background, items, orientation, backgroundConfig, wishesBackup, lockedCardUrl, persisted = true },
+  { userId, background, items, orientation, backgroundConfig, wishesBackup, lockedCardUrl },
 ) {
-  let targetId = boardId
-  if (!persisted && userId) {
-    const created = await createBoard({
-      id: boardId,
-      userId,
-      background: background || 'linen',
-      items,
-      orientation,
-      backgroundConfig,
-      wishesBackup,
-    })
-    targetId = created.id
+  if (!supabase || !userId) throw new Error('Oturum bulunamadı. Lütfen tekrar giriş yapın.')
+
+  // 1) Önce açık (kilitlenmemiş) pano kaydının sunucuda oluştuğundan emin ol
+  const created = await createBoard({
+    id: boardId,
+    userId,
+    background: background || 'aura-y2k',
+    items,
+    orientation,
+    backgroundConfig,
+    wishesBackup,
+  })
+  const targetId = created.id
+
+  // 2) Pano hala açıkken yerel dilekleri wishes tablosuna aktar (kilitlendikten sonra RLS yazmayı kapatır!)
+  if (Array.isArray(wishesBackup) && wishesBackup.length > 0) {
+    await syncLocalWishesToBoard(targetId, userId, wishesBackup)
   }
 
+  // 3) Şimdi panoyu 31 Aralık 2027'ye kadar mühürle (RETURNING olmadan saf UPDATE)
   const lockPatch = {
     canvas_json: buildCanvasPayload({ items, orientation, backgroundConfig, wishesBackup }),
-    background_style: background || 'linen',
+    background_style: background || 'aura-y2k',
     locked_card_url: lockedCardUrl || null,
     is_locked: true,
     unlock_date: UNLOCK_DATE_ISO,
   }
 
-  let lockQuery = supabase.from('boards').update(lockPatch).eq('id', targetId)
-  if (userId) lockQuery = lockQuery.eq('user_id', userId)
-  const { data, error } = await lockQuery.select('id').maybeSingle()
+  let { error } = await supabase
+    .from('boards')
+    .update(lockPatch)
+    .eq('id', targetId)
+    .eq('user_id', userId)
 
-  if (error) throw friendly(error, 'Pano kilitlenemedi.')
-
-  if (!data && userId) {
-    const created = await createBoard({
-      id: boardId,
-      userId,
-      background: background || 'linen',
-      items,
-      orientation,
-      backgroundConfig,
-      wishesBackup,
-    })
-    const retry = await supabase.from('boards').update(lockPatch).eq('id', created.id)
-    if (retry.error) throw friendly(retry.error, 'Pano kilitlenemedi.')
-    return created.id
+  // Eski şemada locked_card_url sütunu eksikse sütunsuz tekrar dene
+  if (error && (error.message || '').includes('locked_card_url')) {
+    const { locked_card_url: _omit, ...fallbackPatch } = lockPatch
+    const retry = await supabase
+      .from('boards')
+      .update(fallbackPatch)
+      .eq('id', targetId)
+      .eq('user_id', userId)
+    error = retry.error
   }
 
+  if (error) throw friendly(error, 'Pano kilitlenemedi.')
   return targetId
 }
 

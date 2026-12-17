@@ -29,7 +29,14 @@ import {
   reorientItems,
   uid,
 } from '../../lib/board'
-import { saveBoard, lockBoard, addWish, removeWish, toggleWish } from '../../lib/boardService'
+import {
+  saveBoard,
+  lockBoard,
+  syncLocalWishesToBoard,
+  addWish,
+  removeWish,
+  toggleWish,
+} from '../../lib/boardService'
 import { uploadStoryCard } from '../../lib/imageUpload'
 
 const DESKTOP_TOOLS = [
@@ -179,13 +186,13 @@ export default function BoardEditor({
   const persistedRef = useRef(Boolean(board.persisted))
 
   const recoveredDraft = useMemo(() => {
-    if (readOnly) return null
+    if (readOnly || board.is_locked) return null
     const d = readLocalDraftBoard(user?.id)
-    if (d && d.unsynced && Array.isArray(d.items) && (!board.persisted || d.boardId === board.id)) {
+    if (d && d.unsynced && Array.isArray(d.items) && d.items.length > 0) {
       return d
     }
     return null
-  }, [board.id, board.persisted, readOnly, user?.id])
+  }, [board.is_locked, readOnly, user?.id])
 
   const [orientation, setOrientation] = useState(
     () => recoveredDraft?.orientation || board.canvas_json?.orientation || 'portrait',
@@ -279,11 +286,16 @@ export default function BoardEditor({
           ...latest.current,
           persisted: persistedRef.current,
         })
+        const targetId = realId || boardIdRef.current
         if (realId && realId !== boardIdRef.current) {
           boardIdRef.current = realId
           setBoardId(realId)
         }
         persistedRef.current = true
+        if (latest.current.wishesBackup?.some((w) => w.localOnly)) {
+          await syncLocalWishesToBoard(targetId, user.id, latest.current.wishesBackup)
+          setWishes((prev) => prev.map((w) => (w.localOnly ? { ...w, localOnly: false } : w)))
+        }
         setSaveState('saved')
         writeLocalDraftBoard(user.id, {
           boardId: realId || boardIdRef.current,
@@ -632,18 +644,25 @@ export default function BoardEditor({
       }
 
       setLockStep('Paylaşım kartı oluşturuluyor…')
-      const blob = await generateStoryCard({ boardDataUrl, wishCount: wishes.length })
-
-      setLockStep('Kart yükleniyor…')
-      let cardUrl = null
+      let blob = null
       try {
-        cardUrl = await uploadStoryCard(blob, { userId: user.id, boardId: boardIdRef.current })
+        blob = await generateStoryCard({ boardDataUrl, wishCount: wishes.length })
       } catch (e) {
-        if (import.meta.env.DEV) console.warn('Kart yüklenemedi, yine de kilitleniyor', e)
+        if (import.meta.env.DEV) console.warn('Story kartı üretilemedi, kilitlemeye devam ediliyor', e)
+      }
+
+      let cardUrl = null
+      if (blob) {
+        setLockStep('Kart yükleniyor…')
+        try {
+          cardUrl = await uploadStoryCard(blob, { userId: user.id, boardId: boardIdRef.current })
+        } catch (e) {
+          if (import.meta.env.DEV) console.warn('Kart yüklenemedi, yine de kilitleniyor', e)
+        }
       }
 
       setLockStep('Kapsül mühürleniyor…')
-      await lockBoard(boardIdRef.current, {
+      const lockedId = await lockBoard(boardIdRef.current, {
         userId: user.id,
         background,
         items,
@@ -653,13 +672,21 @@ export default function BoardEditor({
         lockedCardUrl: cardUrl,
         persisted: persistedRef.current,
       })
+      if (lockedId && lockedId !== boardIdRef.current) {
+        boardIdRef.current = lockedId
+        setBoardId(lockedId)
+      }
       persistedRef.current = true
       writeLocalWishes(user?.id, [])
       writeLocalDraftBoard(user?.id, null)
 
       setSaveState('saved')
       setLockOpen(false)
-      setStoryCard(blob)
+      if (blob) {
+        setStoryCard(blob)
+      } else {
+        onLocked?.(null)
+      }
       toast.success('Kapsülün 2027 sonuna kadar mühürlendi 🔒', 5000)
     } catch (e) {
       toast.error(e.message || 'Kilitleme başarısız oldu.')
