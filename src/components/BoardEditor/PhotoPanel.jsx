@@ -5,6 +5,7 @@ import {
 import { compressAndUpload } from '../../lib/imageUpload'
 import { searchUnsplash, trackUnsplashDownload, isUnsplashConfigured } from '../../lib/unsplash'
 import { useToast } from '../../context/ToastContext'
+import { PinkHeartDiceIcon } from './LuckyCatDiceModal'
 
 const DEFAULT_SUGGESTIONS = [
   'coffee',
@@ -41,7 +42,7 @@ function writeJsonArray(key, arr) {
   }
 }
 
-export default function PhotoPanel({ userId, boardId, onPick, target, frame, setFrame }) {
+export default function PhotoPanel({ userId, boardId, onPick, onOpenLuckyPhoto, target, frame, setFrame }) {
   const toast = useToast()
   const fileRef = useRef(null)
   const [tab, setTab] = useState('upload')
@@ -67,6 +68,27 @@ export default function PhotoPanel({ userId, boardId, onPick, target, frame, set
 
   return (
     <div className="space-y-3.5">
+      {onOpenLuckyPhoto && (
+        <button
+          type="button"
+          onClick={onOpenLuckyPhoto}
+          className="group relative flex w-full items-center justify-between gap-2 overflow-hidden rounded-2xl border border-white/90 bg-gradient-to-r from-[#fde4f1] via-[#efe5ff] to-[#e2f1ff] px-3.5 py-2.5 text-left shadow-softer transition hover:scale-[1.015] hover:shadow-soft active:scale-[0.98]"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/95 bg-white/90 shadow-softer transition group-hover:rotate-12">
+              <PinkHeartDiceIcon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold text-ink-900">Şansıma Fotoğraf</p>
+              <p className="truncate text-[11px] text-ink-600">Şans kedisi estetik bir kare seçsin ♥</p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold text-terra-600 ring-1 ring-terra-400/30">
+            Zar At ✦
+          </span>
+        </button>
+      )}
+
       <div className="rounded-2xl border border-gold-300/80 bg-white/85 px-3.5 py-2.5 text-xs leading-relaxed text-ink-700">
         <strong className="text-plum-800">📌 Not:</strong> Çerçeve boyutu sabittir ve büyümez. Fotoğrafınız bu sabit alana
         sığacak şekilde yerleşir; ekledikten sonra fotoğrafı sürükleyerek çerçeve içinde konumlandırabilirsiniz.

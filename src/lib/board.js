@@ -102,6 +102,81 @@ function rand(min, max) {
   return Math.round(min + Math.random() * (max - min))
 }
 
+function gentleAestheticTilt(minAbs = 2, maxAbs = 5) {
+  const mag = minAbs + Math.random() * (maxAbs - minAbs)
+  const sign = Math.random() < 0.5 ? -1 : 1
+  return Number((mag * sign).toFixed(1))
+}
+
+/**
+ * "Şansıma" sürpriz fotoğraf öğesi: Tuvalin merkezine, uygun boyutta ve hafif estetik açıyla eklenir.
+ */
+export function newLuckyImageItem({
+  src,
+  naturalWidth,
+  naturalHeight,
+  source = 'unsplash',
+  credit = null,
+  frame = 'polaroid',
+  caption = '',
+  orientation = 'portrait',
+}) {
+  const { width: bw, height: bh } = getBoardSize(orientation)
+  const item = newImageItem({
+    src,
+    naturalWidth,
+    naturalHeight,
+    source,
+    credit,
+    frame,
+    orientation,
+  })
+  return {
+    ...item,
+    x: Math.round(bw / 2 + rand(-34, 34)),
+    y: Math.round(bh / 2 + rand(-34, 34)),
+    rotation: gentleAestheticTilt(2.2, 5.2),
+    caption: caption || '',
+  }
+}
+
+/**
+ * "Şansıma" sürpriz 2027 dilek kartı öğesi: Tuvalin merkezine pastel Y2K kart olarak hafif estetik açıyla eklenir.
+ */
+export function newLuckyWishItem({
+  text,
+  category = '2027 Dileğim ✦',
+  orientation = 'portrait',
+}) {
+  const { width: bw, height: bh } = getBoardSize(orientation)
+  const palettes = [
+    { cardBg: '#fff7fb', cardBorder: '#f3bfd9', fill: '#3d2c4e' },
+    { cardBg: '#f8f5ff', cardBorder: '#d3c2f8', fill: '#33294a' },
+    { cardBg: '#f3f9ff', cardBorder: '#b8dafc', fill: '#2c3852' },
+    { cardBg: '#fffdf2', cardBorder: '#f2df9e', fill: '#3d3347' },
+  ]
+  const pal = palettes[Math.floor(Math.random() * palettes.length)]
+
+  return newTextItem(
+    {
+      x: Math.round(bw / 2 + rand(-30, 30)),
+      y: Math.round(bh / 2 + rand(-30, 30)),
+      width: 390,
+      rotation: gentleAestheticTilt(1.8, 4.5),
+      text,
+      fontFamily: 'Caveat',
+      fontSize: 34,
+      fill: pal.fill,
+      align: 'center',
+      shadow: true,
+      cardBg: pal.cardBg,
+      cardBorder: pal.cardBorder,
+      cardBadge: `♥ ${category}`,
+    },
+    orientation,
+  )
+}
+
 /**
  * 3 ana şablon modu:
  * - 'grid15' : 15'li Kolaj / Grid (Dikeyde 3x5, Yatayda 5x3)

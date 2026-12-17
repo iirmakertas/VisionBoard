@@ -11,6 +11,7 @@ import ConfettiBurst, { fireY2KCelebration } from '../ConfettiBurst'
 import PhotoPanel from './PhotoPanel'
 import TextPanel from './TextPanel'
 import { StickerPanel, BackgroundPanel, TemplatePanel, TEMPLATE_OPTIONS } from './Panels'
+import LuckyCatDiceModal, { PinkHeartDiceIcon } from './LuckyCatDiceModal'
 import WishDrawer from '../WishDrawer'
 import LockModal from '../LockModal'
 import StoryCardGenerator, { generateStoryCard } from '../StoryCardGenerator'
@@ -18,6 +19,8 @@ import { useToast } from '../../context/ToastContext'
 import { FONTS } from '../../lib/constants'
 import {
   newImageItem,
+  newLuckyImageItem,
+  newLuckyWishItem,
   newStickerItem,
   newCustomStickerItem,
   newTextItem,
@@ -37,10 +40,13 @@ const DESKTOP_TOOLS = [
   { id: 'background', label: 'Zemin', icon: Palette },
 ]
 
-const MOBILE_TOOLS = [
+const MOBILE_TOOLS_LEFT = [
   { id: 'photo', label: 'Fotoğraf', icon: ImagePlus },
   { id: 'sticker', label: 'Çıkartma', icon: Sticker },
   { id: 'text', label: 'Yazı', icon: Type },
+]
+
+const MOBILE_TOOLS_RIGHT = [
   { id: 'background', label: 'Zemin', icon: Palette },
   { id: 'template', label: 'Şablon', icon: LayoutGrid },
 ]
@@ -214,6 +220,7 @@ export default function BoardEditor({
   const [starterOpen, setStarterOpen] = useState(() => Boolean(board.isNewDraft && !recoveredDraft && !readOnly))
   const [welcomeBannerOpen, setWelcomeBannerOpen] = useState(true)
   const [landscapeHintDismissed, setLandscapeHintDismissed] = useState(false)
+  const [luckyModal, setLuckyModal] = useState({ open: false, mode: 'mixed' })
 
   const [saveState, setSaveState] = useState(
     board.persisted && !recoveredDraft ? 'saved' : 'dirty',
@@ -516,6 +523,47 @@ export default function BoardEditor({
     addItem(newImageItem({ ...photo, frame: photoFrame, orientation }))
   }
 
+  /* ---------------- "Şansıma" (Kedi & Pembe Kalpli Zar) ---------------- */
+  const openLuckyModal = (mode = 'mixed') => {
+    setLuckyModal({ open: true, mode })
+  }
+
+  const handleAddLuckyPhoto = (photoData) => {
+    const item = newLuckyImageItem({
+      ...photoData,
+      frame: photoFrame || 'polaroid',
+      orientation,
+    })
+    addItem(item)
+    setPhotoTarget(null)
+    if (window.innerWidth < 1024) setTool(null)
+    toast.success('Şans fotoğrafın panonun merkezine eklendi ✨')
+  }
+
+  const handleAddLuckyWishToBoard = async ({ text, category, saveToChecklist }) => {
+    const wishCard = newLuckyWishItem({ text, category, orientation })
+    addItem(wishCard)
+
+    let addedToList = false
+    if (saveToChecklist) {
+      const alreadyExists = wishes.some((w) => w.content.trim().toLowerCase() === text.trim().toLowerCase())
+      if (!alreadyExists) {
+        addedToList = await handleAddWish(text)
+      }
+    }
+
+    if (window.innerWidth < 1024) {
+      setTool(null)
+      setRightOpen(false)
+    }
+
+    toast.success(
+      addedToList
+        ? 'Şans dileğin panoya ve 2027 dilek listene eklendi ✨'
+        : 'Şans dileğin panonun merkezine eklendi ✨',
+    )
+  }
+
   /* ---------------- dilekler (Supabase + yerel yedek) ---------------- */
   const handleAddWish = async (content) => {
     const clean = content.trim()
@@ -735,6 +783,7 @@ export default function BoardEditor({
           userId={user.id}
           boardId={boardId}
           onPick={handlePick}
+          onOpenLuckyPhoto={() => openLuckyModal('photo')}
           target={photoTarget}
           frame={photoFrame}
           setFrame={setPhotoFrame}
@@ -842,6 +891,18 @@ export default function BoardEditor({
                 <RectangleHorizontal className="h-3.5 w-3.5" /> Yatay
               </button>
             </div>
+          )}
+
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => openLuckyModal('mixed')}
+              className="hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-white/95 bg-gradient-to-r from-[#fde3f1] via-[#eee4ff] to-[#e1f1ff] px-3.5 py-2 text-xs font-bold text-plum-800 shadow-softer ring-1 ring-terra-400/35 transition hover:scale-[1.03] hover:shadow-soft active:scale-95 lg:inline-flex"
+              title="Şans kedisi rastgele fotoğraf veya 2027 dileği çeksin"
+            >
+              <PinkHeartDiceIcon className="h-4 w-4 shrink-0" />
+              <span>Şansıma</span>
+            </button>
           )}
 
           {!readOnly && (
@@ -1129,6 +1190,18 @@ export default function BoardEditor({
                 {label}
               </button>
             ))}
+
+            <div className="my-1 h-px w-11 bg-cream-300/80" />
+
+            <button
+              type="button"
+              onClick={() => openLuckyModal('mixed')}
+              className="group flex w-16 flex-col items-center gap-1 rounded-2xl border border-white/95 bg-gradient-to-br from-[#fde3f1] via-[#eee5ff] to-[#dff0ff] py-2.5 text-[11px] font-bold text-plum-800 shadow-softer ring-1 ring-terra-400/30 transition hover:scale-[1.04] hover:shadow-soft active:scale-95"
+              title="Şans kedisi sürpriz fotoğraf veya 2027 dileği seçsin"
+            >
+              <PinkHeartDiceIcon className="h-5 w-5 transition group-hover:rotate-12" />
+              <span>Şansıma</span>
+            </button>
           </nav>
         )}
 
@@ -1278,25 +1351,62 @@ export default function BoardEditor({
             setRightOpen(false)
             setTool(t)
           }}
+          onOpenLuckyWish={() => openLuckyModal('wish')}
         />
       </div>
 
       {/* Mobil Alt Navigasyon Çubuğu */}
       {!readOnly ? (
-        <nav className="relative z-40 grid shrink-0 grid-cols-6 border-t border-white/90 bg-white/92 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden">
-          {MOBILE_TOOLS.map(({ id, label, icon: Icon }) => {
+        <nav className="relative z-40 grid shrink-0 grid-cols-7 border-t border-white/90 bg-white/92 px-0.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-2xl lg:hidden">
+          {MOBILE_TOOLS_LEFT.map(({ id, label, icon: Icon }) => {
             const active = tool === id
             return (
               <button
                 type="button"
                 key={id}
                 onClick={() => toggleTool(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-semibold transition max-lg:landscape:py-1 ${
+                className={`flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9.5px] font-semibold transition sm:text-[10px] max-lg:landscape:py-1 ${
                   active ? 'text-terra-600' : 'text-ink-500'
                 }`}
               >
                 <span
-                  className={`flex h-7 w-10 items-center justify-center rounded-full transition max-lg:landscape:h-6 ${
+                  className={`flex h-7 w-8 items-center justify-center rounded-full transition max-lg:landscape:h-6 ${
+                    active ? 'bg-terra-400/20 text-terra-600' : ''
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="max-w-full truncate">{label}</span>
+              </button>
+            )
+          })}
+
+          {/* Merkezde Doğrudan "Şansıma" Hızlı Aksiyon Butonu (%50 Fotoğraf / %50 2027 Dileği) */}
+          <button
+            type="button"
+            onClick={() => openLuckyModal('mixed')}
+            className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1.5 text-[9.5px] font-bold text-plum-800 transition active:scale-95 sm:text-[10px] max-lg:landscape:py-1"
+            aria-label="Şansıma sürpriz fotoğraf veya dilek"
+          >
+            <span className="flex h-7 w-9 items-center justify-center rounded-full border border-white/95 bg-gradient-to-r from-[#fde2f0] via-[#ede3ff] to-[#def0ff] shadow-softer ring-1 ring-terra-400/35 max-lg:landscape:h-6">
+              <PinkHeartDiceIcon className="h-4 w-4" />
+            </span>
+            <span className="max-w-full truncate">Şansıma</span>
+          </button>
+
+          {MOBILE_TOOLS_RIGHT.map(({ id, label, icon: Icon }) => {
+            const active = tool === id
+            return (
+              <button
+                type="button"
+                key={id}
+                onClick={() => toggleTool(id)}
+                className={`flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9.5px] font-semibold transition sm:text-[10px] max-lg:landscape:py-1 ${
+                  active ? 'text-terra-600' : 'text-ink-500'
+                }`}
+              >
+                <span
+                  className={`flex h-7 w-8 items-center justify-center rounded-full transition max-lg:landscape:h-6 ${
                     active ? 'bg-terra-400/20 text-terra-600' : ''
                   }`}
                 >
@@ -1310,12 +1420,12 @@ export default function BoardEditor({
           <button
             type="button"
             onClick={toggleMobileWishes}
-            className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-bold transition max-lg:landscape:py-1 ${
+            className={`flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-[9.5px] font-bold transition sm:text-[10px] max-lg:landscape:py-1 ${
               rightOpen && rightTab === 'wishes' ? 'text-plum-800' : 'text-terra-600'
             }`}
           >
             <span
-              className={`relative flex h-7 w-10 items-center justify-center rounded-full transition max-lg:landscape:h-6 ${
+              className={`relative flex h-7 w-8 items-center justify-center rounded-full transition max-lg:landscape:h-6 ${
                 rightOpen && rightTab === 'wishes'
                   ? 'bg-gradient-to-r from-[#f69ec6] to-[#c6a6f9] text-white shadow-softer'
                   : 'bg-terra-400/15 text-terra-600'
@@ -1431,6 +1541,14 @@ export default function BoardEditor({
           </div>
         </div>
       )}
+
+      <LuckyCatDiceModal
+        open={luckyModal.open && !readOnly}
+        mode={luckyModal.mode}
+        onClose={() => setLuckyModal((prev) => ({ ...prev, open: false }))}
+        onAddPhoto={handleAddLuckyPhoto}
+        onAddWishToBoard={handleAddLuckyWishToBoard}
+      />
 
       <LockModal
         open={lockOpen}

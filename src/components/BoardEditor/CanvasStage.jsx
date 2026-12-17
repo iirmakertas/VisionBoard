@@ -355,6 +355,8 @@ function StickerItem({ item, ...ctx }) {
 
 function TextItem({ item, ...ctx }) {
   const textNodeRef = useRef(null)
+  const cardTextRef = useRef(null)
+  const [cardHeight, setCardHeight] = useState(150)
   const { registerNode } = ctx
   const common = useCommonHandlers(item, ctx)
 
@@ -367,12 +369,98 @@ function TextItem({ item, ...ctx }) {
   )
 
   useLayoutEffect(() => {
+    if (item.cardBg) {
+      const tn = cardTextRef.current
+      if (tn) {
+        const badgeSpace = Math.max(28, Math.round((item.fontSize || 34) * 0.9))
+        const measured = Math.max(96, Math.round(badgeSpace + tn.height() + 24))
+        if (Math.abs(measured - cardHeight) > 1) {
+          setCardHeight(measured)
+        }
+      }
+      const tr = textNodeRef.current?.getLayer()?.findOne('Transformer')
+      if (tr) {
+        tr.forceUpdate()
+        tr.getLayer()?.batchDraw()
+      }
+      return
+    }
     const n = textNodeRef.current
     if (n) {
       n.offsetY(n.height() / 2)
       n.getLayer()?.batchDraw()
     }
   })
+
+  if (item.cardBg) {
+    const w = Math.max(140, item.width || 380)
+    const badgeFontSize = Math.max(11, Math.min(20, Math.round((item.fontSize || 34) * 0.36)))
+    const topContentY = Math.max(30, Math.round(badgeFontSize * 2.25))
+    const padX = Math.max(16, Math.round(w * 0.055))
+
+    return (
+      <Group
+        {...common}
+        ref={combinedRef}
+        width={w}
+        height={cardHeight}
+        offsetX={w / 2}
+        offsetY={cardHeight / 2}
+        onTransformEnd={(e) => bakeTransform(e.target, item, ctx.onChange, { text: true })}
+        onDblClick={() => ctx.onEditText?.(item.id)}
+        onDblTap={() => ctx.onEditText?.(item.id)}
+      >
+        <Rect
+          width={w}
+          height={cardHeight}
+          fill={item.cardBg}
+          stroke={item.cardBorder || '#f3bfd9'}
+          strokeWidth={2}
+          cornerRadius={20}
+          shadowEnabled={item.shadow !== false}
+          shadowColor="rgba(146,125,204,0.3)"
+          shadowBlur={20}
+          shadowOffsetY={7}
+        />
+        <Rect
+          x={7}
+          y={7}
+          width={Math.max(16, w - 14)}
+          height={Math.max(16, cardHeight - 14)}
+          stroke="rgba(227,116,164,0.32)"
+          strokeWidth={1.1}
+          dash={[5, 5]}
+          cornerRadius={15}
+          listening={false}
+        />
+        <Text
+          x={padX}
+          y={13}
+          width={Math.max(24, w - padX * 2)}
+          align="center"
+          text={item.cardBadge || '♥ 2027 Şans Dileğim ✦'}
+          fontFamily="Plus Jakarta Sans"
+          fontStyle="bold"
+          fontSize={badgeFontSize}
+          fill="#cb598b"
+          listening={false}
+        />
+        <Text
+          ref={cardTextRef}
+          x={padX}
+          y={topContentY}
+          width={Math.max(24, w - padX * 2)}
+          text={item.text}
+          fontFamily={item.fontFamily}
+          fontSize={item.fontSize}
+          fill={item.fill}
+          align={item.align || 'center'}
+          lineHeight={1.2}
+          listening={false}
+        />
+      </Group>
+    )
+  }
 
   return (
     <Text

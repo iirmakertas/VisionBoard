@@ -293,3 +293,139 @@
 .animate-glow-burst {
   animation: glow-burst 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* ---------------- "Şansıma" Kedi & Pembe Kalpli Y2K Zar Animasyonları ---------------- */
+
+@keyframes lucky-cat-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.9);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-lucky-cat-pop {
+  animation: lucky-cat-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lucky-paw-toss {
+  0% {
+    transform: translate(0, 6px) rotate(16deg);
+  }
+  28% {
+    transform: translate(8px, -22px) rotate(-32deg);
+  }
+  62% {
+    transform: translate(4px, -12px) rotate(-14deg);
+  }
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+}
+.animate-lucky-paw-toss {
+  transform-box: fill-box;
+  transform-origin: 30% 85%;
+  animation: lucky-paw-toss 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lucky-paw-wave {
+  0%, 100% {
+    transform: translateY(-4px) rotate(-10deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(18deg);
+  }
+}
+.animate-lucky-paw-wave {
+  transform-box: fill-box;
+  transform-origin: 30% 88%;
+  animation: lucky-paw-wave 0.72s ease-in-out infinite;
+}
+
+@keyframes lucky-dice-toss {
+  0% {
+    opacity: 0.4;
+    transform: translate(-54px, 24px) rotate(-28deg) scale(0.72);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-24px, -38px) rotate(95deg) scale(1.04);
+  }
+  46% {
+    transform: translate(6px, -74px) rotate(245deg) scale(1.14);
+  }
+  74% {
+    transform: translate(26px, -10px) rotate(345deg) scale(0.98);
+  }
+  88% {
+    transform: translate(30px, 6px) rotate(368deg) scale(1.04, 0.93);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(30px, 0px) rotate(360deg) scale(1);
+  }
+}
+.animate-lucky-dice-toss {
+  animation: lucky-dice-toss 0.92s cubic-bezier(0.24, 0.82, 0.28, 1) forwards;
+}
+
+@keyframes lucky-dice-idle {
+  0%, 100% {
+    transform: translate(30px, 0px) rotate(-4deg);
+  }
+  50% {
+    transform: translate(30px, -5px) rotate(3deg);
+  }
+}
+.animate-lucky-dice-idle {
+  animation: lucky-dice-idle 2.8s ease-in-out infinite;
+}
+
+@keyframes lucky-dice-shadow {
+  0% {
+    opacity: 0.2;
+    transform: translateX(-50px) scale(0.6);
+  }
+  46% {
+    opacity: 0.14;
+    transform: translateX(6px) scale(0.45);
+  }
+  88% {
+    opacity: 0.45;
+    transform: translateX(30px) scale(1.12);
+  }
+  100% {
+    opacity: 0.34;
+    transform: translateX(30px) scale(1);
+  }
+}
+.animate-lucky-dice-shadow {
+  animation: lucky-dice-shadow 0.92s cubic-bezier(0.24, 0.82, 0.28, 1) forwards;
+}
+
+@keyframes lucky-particle-burst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3) rotate(0deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(calc(var(--tx) * 0.45), calc(var(--ty) * 0.45)) scale(1.12) rotate(25deg);
+  }
+  75% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.65) rotate(75deg);
+  }
+}
+.animate-lucky-particle {
+  animation: lucky-particle-burst 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

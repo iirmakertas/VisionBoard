@@ -6,6 +6,7 @@ import {
   Sparkles, RectangleVertical, RectangleHorizontal, PanelRightOpen, Move, ZoomIn,
 } from 'lucide-react'
 import { FONTS, TEXT_COLORS } from '../lib/constants'
+import { PinkHeartDiceIcon } from './BoardEditor/LuckyCatDiceModal'
 
 const IDEAS = [
   'İspanya’ya seyahat etmek',
@@ -130,7 +131,7 @@ function InteractivePhotoCropper({ item, onUpdateItem }) {
 /*  Dilek Listesi Sekmesi                                              */
 /* ------------------------------------------------------------------ */
 
-function WishListTab({ wishes, onAdd, onRemove, onToggle, readOnly }) {
+function WishListTab({ wishes, onAdd, onRemove, onToggle, onOpenLuckyWish, readOnly }) {
   const [text, setText] = useState('')
   const [adding, setAdding] = useState(false)
   const [busyId, setBusyId] = useState(null)
@@ -159,30 +160,53 @@ function WishListTab({ wishes, onAdd, onRemove, onToggle, readOnly }) {
   return (
     <div className="space-y-3 pb-6">
       {!readOnly && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit()
-          }}
-          className="flex gap-2"
-        >
-          <input
-            className="input flex-1"
-            placeholder="2027 için bir dilek yaz…"
-            value={text}
-            maxLength={200}
-            onChange={(e) => setText(e.target.value)}
-            enterKeyHint="done"
-          />
-          <button
-            type="submit"
-            disabled={!text.trim() || adding}
-            className="btn-accent h-10 w-10 shrink-0 rounded-2xl px-0"
-            aria-label="Dilek ekle"
+        <>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              submit()
+            }}
+            className="flex gap-2"
           >
-            {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-5 w-5" />}
-          </button>
-        </form>
+            <input
+              className="input flex-1"
+              placeholder="2027 için bir dilek yaz…"
+              value={text}
+              maxLength={200}
+              onChange={(e) => setText(e.target.value)}
+              enterKeyHint="done"
+            />
+            <button
+              type="submit"
+              disabled={!text.trim() || adding}
+              className="btn-accent h-10 w-10 shrink-0 rounded-2xl px-0"
+              aria-label="Dilek ekle"
+            >
+              {adding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-5 w-5" />}
+            </button>
+          </form>
+
+          {onOpenLuckyWish && (
+            <button
+              type="button"
+              onClick={onOpenLuckyWish}
+              className="group flex w-full items-center justify-between gap-2 rounded-2xl border border-white/95 bg-gradient-to-r from-[#fde4f1] via-[#efe5ff] to-[#e2f1ff] px-3.5 py-2.5 text-left shadow-softer transition hover:scale-[1.015] hover:shadow-soft active:scale-[0.98]"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/95 bg-white/90 shadow-softer transition group-hover:rotate-12">
+                  <PinkHeartDiceIcon className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-ink-900">Şansıma Dilek</p>
+                  <p className="truncate text-[11px] text-ink-600">Şans kedisi 2027 dileği çeksin ♥</p>
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold text-plum-800 ring-1 ring-gold-300">
+                Zar At ✦
+              </span>
+            </button>
+          )}
+        </>
       )}
 
       <div className="space-y-2">
@@ -476,26 +500,49 @@ function PropertiesTab({
             </div>
           </div>
 
-          <div className="flex gap-1.5">
-            {[
-              ['left', AlignLeft],
-              ['center', AlignCenter],
-              ['right', AlignRight],
-            ].map(([a, Icon]) => (
-              <button
-                type="button"
-                key={a}
-                onClick={() => onUpdateItem(selected.id, { align: a })}
-                className={`icon-btn h-8 w-8 border ${
-                  (selected.align || 'center') === a
-                    ? 'border-terra-500 bg-terra-500/10'
-                    : 'border-cream-200 bg-cream-50'
-                }`}
-                aria-label={`Hizala ${a}`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-              </button>
-            ))}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex gap-1.5">
+              {[
+                ['left', AlignLeft],
+                ['center', AlignCenter],
+                ['right', AlignRight],
+              ].map(([a, Icon]) => (
+                <button
+                  type="button"
+                  key={a}
+                  onClick={() => onUpdateItem(selected.id, { align: a })}
+                  className={`icon-btn h-8 w-8 border ${
+                    (selected.align || 'center') === a
+                      ? 'border-terra-500 bg-terra-500/10'
+                      : 'border-cream-200 bg-cream-50'
+                  }`}
+                  aria-label={`Hizala ${a}`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </button>
+              ))}
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-cream-200 bg-cream-50 px-2.5 py-1.5 text-xs font-medium text-ink-700">
+              <input
+                type="checkbox"
+                checked={Boolean(selected.cardBg)}
+                onChange={(e) =>
+                  onUpdateItem(
+                    selected.id,
+                    e.target.checked
+                      ? {
+                          cardBg: '#fff7fb',
+                          cardBorder: '#f3bfd9',
+                          cardBadge: selected.cardBadge || '♥ 2027 Dileğim ✦',
+                        }
+                      : { cardBg: null },
+                  )
+                }
+                className="h-3.5 w-3.5 accent-terra-500"
+              />
+              <span>Not Kartı</span>
+            </label>
           </div>
         </div>
       )}
@@ -778,6 +825,7 @@ export default function WishDrawer({
   onDeleteById,
   onReplacePhoto,
   onOpenTool,
+  onOpenLuckyWish,
 }) {
   const tab = readOnly ? 'wishes' : activeTab
 
@@ -844,6 +892,7 @@ export default function WishDrawer({
           onAdd={onAdd}
           onRemove={onRemove}
           onToggle={onToggle}
+          onOpenLuckyWish={onOpenLuckyWish}
           readOnly={readOnly}
         />
       )}
