@@ -113,7 +113,7 @@ function readDimensions(blob) {
 }
 
 export async function uploadStoryCard(blob, { userId, boardId }) {
-  const path = `${userId}/${boardId}/story-card.png`
+  const path = `${userId}/${boardId}/story-card-v2.png`
   const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(path, blob, {
     contentType: 'image/png',
     upsert: true,

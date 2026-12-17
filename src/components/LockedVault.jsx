@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Lock, Unlock, Download, LogOut, Loader2, ShieldCheck, Sparkles } from 'lucide-react'
 import useCountdown from '../hooks/useCountdown'
 import { UNLOCK_DATE, UNLOCK_LABEL } from '../lib/constants'
-import StoryCardGenerator, { fetchBlob, generateStoryCard } from './StoryCardGenerator'
+import StoryCardGenerator, { fetchOrUpgradeStoryCardBlob, generateStoryCard } from './StoryCardGenerator'
 import ConfettiBurst from './ConfettiBurst'
 import { useToast } from '../context/ToastContext'
 
@@ -56,7 +56,7 @@ export default function LockedVault({ board, cachedCard, onSignOut, onOpened }) 
     setLoadingCard(true)
     try {
       if (!board?.locked_card_url) throw new Error('no-url')
-      setCard(await fetchBlob(board.locked_card_url))
+      setCard(await fetchOrUpgradeStoryCardBlob(board.locked_card_url))
     } catch {
       try {
         setCard(await generateStoryCard({ boardDataUrl: null, wishCount }))

@@ -4,8 +4,8 @@ import { UNLOCK_LABEL } from '../lib/constants'
 
 export const STORY_W = 1080
 export const STORY_H = 1920
-export const SITE_DOMAIN = 'visionboard-six.vercel.app'
-export const SITE_URL = `https://${SITE_DOMAIN}`
+export const SITE_DOMAIN = 'www.visionboardtasarla.com.tr'
+export const SITE_URL = `https://${SITE_DOMAIN}/`
 
 /* ------------------------------------------------------------------ */
 /*  Saf canvas yardımcıları (1080x1920 Full HD 9:16 Story Çıktısı)     */
@@ -209,6 +209,70 @@ function drawSparkleStar(ctx, cx, cy, r, fill = 'rgba(255,255,255,0.88)') {
   ctx.restore()
 }
 
+function drawDomainWatermarkPill(ctx) {
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = '600 27px "Plus Jakarta Sans", sans-serif'
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '1.2px'
+  const label = `✦  ${SITE_DOMAIN}  ✦`
+  const textW = ctx.measureText(label).width
+  const pillW = Math.min(STORY_W - 120, Math.max(580, Math.round(textW + 84)))
+  const pillH = 68
+  const pillX = (STORY_W - pillW) / 2
+  const pillY = STORY_H - 186
+
+  roundRect(ctx, pillX, pillY, pillW, pillH, pillH / 2)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText(label, STORY_W / 2, pillY + 44)
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  ctx.restore()
+}
+
+/**
+ * Daha önce eski alan adıyla (story-card.png) kaydedilmiş bir kilitli kart varsa,
+ * kullanıcının bulanık pano arka planını koruyarak yalnızca alt filigran kapsülünü yeni alan adıyla günceller.
+ */
+export async function fetchOrUpgradeStoryCardBlob(url) {
+  if (!url) throw new Error('no-url')
+  if (url.includes('story-card-v2.png')) {
+    return fetchBlob(url)
+  }
+
+  await ensureFonts()
+  const img = await loadImage(url)
+  const c = makeCanvas(STORY_W, STORY_H)
+  const ctx = c.getContext('2d')
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, 0, 0, STORY_W, STORY_H)
+
+  // Eski kapsül alanını hemen altındaki yoğun bulanık arka plan şeridiyle pürüzsüzce kapat
+  const patchX = 160
+  const patchW = STORY_W - 320
+  const pillY = STORY_H - 186
+  const pillH = 68
+  ctx.save()
+  roundRect(ctx, patchX, pillY - 6, patchW, pillH + 12, (pillH + 12) / 2)
+  ctx.clip()
+  ctx.drawImage(img, patchX, pillY + pillH + 10, patchW, 28, patchX, pillY - 8, patchW, pillH + 16)
+  ctx.restore()
+
+  drawDomainWatermarkPill(ctx)
+
+  try {
+    return await canvasToBlobSafe(c)
+  } finally {
+    releaseCanvas(c)
+  }
+}
+
 async function ensureFonts() {
   if (!document.fonts) return
   try {
@@ -342,7 +406,7 @@ export async function generateStoryCard({ boardDataUrl, wishCount }) {
   ctx.font = '600 40px "Plus Jakarta Sans", sans-serif'
   ctx.fillText(`Açılış: ${UNLOCK_LABEL}`, STORY_W / 2, cy + 776)
 
-  // 5) Alt Etiket & Zarif Site Filigranı (visionboard-six.vercel.app)
+  // 5) Alt Etiket & Zarif Site Filigranı (www.visionboardtasarla.com.tr)
   ctx.fillStyle = 'rgba(255,255,255,0.95)'
   ctx.font = '700 62px "Caveat", cursive'
   ctx.fillText('#ZamanKapsülü2027', STORY_W / 2, STORY_H - 295)
@@ -352,22 +416,7 @@ export async function generateStoryCard({ boardDataUrl, wishCount }) {
   ctx.fillText('Hayallerimi tasarladım, yıl sonuna kadar mühürledim.', STORY_W / 2, STORY_H - 235)
 
   // Buzlu cam filigran kapsülü
-  const pillW = 540
-  const pillH = 68
-  const pillX = (STORY_W - pillW) / 2
-  const pillY = STORY_H - 186
-  roundRect(ctx, pillX, pillY, pillW, pillH, pillH / 2)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'
-  ctx.lineWidth = 2
-  ctx.stroke()
-
-  ctx.fillStyle = '#ffffff'
-  ctx.font = '600 28px "Plus Jakarta Sans", sans-serif'
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px'
-  ctx.fillText(`✦  ${SITE_DOMAIN}  ✦`, STORY_W / 2, pillY + 44)
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
+  drawDomainWatermarkPill(ctx)
 
   if (blurred) releaseCanvas(blurred)
 
